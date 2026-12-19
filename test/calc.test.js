@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addDays, beats, improved, kcalFrom, lastEntry, lastSets, maxByDate, scaleFood, sumMacros, trainVsRest, volume, weekStart, weekly } from '../js/calc.js';
+
+const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
+const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
+const meal = (date, p) => ({ date, kcal: p * 4, c: 0, p, f: 0 });
+
+test('먹은 양에 맞춰 탄단지를 환산한다', () => {
+  assert.deepEqual(scaleFood({ base: 100, kcal: 165, c: 0, p: 31, f: 3.6 }, 150), { kcal: 248, c: 0, p: 46.5, f: 5.4 });
+  assert.deepEqual(scaleFood({ base: 40, kcal: 160, c: 4, p: 30, f: 2 }, 20), { kcal: 80, c: 2, p: 15, f: 1 });
+});
+test('칼로리 계산과 합계', () => {
+  assert.equal(kcalFrom(10, 20, 5), 165);
+  assert.deepEqual(sumMacros([{ kcal: 100, c: 0.1, p: 1, f: 0 }, { kcal: 50, c: 0.2, p: 2, f: 3 }]), { kcal: 150, c: 0.3, p: 3, f: 3 });
+});
+test('날짜는 월과 해를 넘어간다', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(weekStart('2026-12-18'), '2026-12-14');
+  assert.equal(weekStart('2026-12-20'), '2026-12-14');
+});
+test('가장 최근 날짜의 세트를 불러온다', () => {
+  assert.deepEqual(lastSets([ses('2026-12-10', 80), ses('2026-12-01', 60)], 'squat')[0], { kg: 80, reps: 10 });
+  assert.equal(lastSets([], 'squat'), null);
+});
+test('볼륨과 최고 중량', () => {
+  assert.equal(volume(ses('2026-12-10', 80)), 1500);
+  assert.deepEqual(maxByDate([ses('2026-12-10', 80), ses('2026-12-01', 60)], 'squat'), [{ date: '2026-12-01', kg: 60 }, { date: '2026-12-10', kg: 80 }]);
+});
+test('보조 머신은 볼륨에서 빼고 가장 낮은 보조 무게를 본다', () => {
+  assert.equal(volume(assisted('2026-12-10', 25)), 0);
+  assert.deepEqual(maxByDate([assisted('2026-12-10', 25)], 'assist-pullup', true), [{ date: '2026-12-10', kg: 25 }]);
+});
+test('지난번과 비교해 기록 경신을 판단한다', () => {
+  assert.equal(beats({ kg: 62.5, reps: 6 }, { kg: 60, reps: 8 }), true);
+  assert.equal(beats({ kg: 60, reps: 9 }, { kg: 60, reps: 8 }), true);
+  assert.equal(beats({ kg: 60, reps: 8 }, { kg: 60, reps: 8 }), false);
+  assert.equal(beats({ kg: 25, reps: 8 }, { kg: 30, reps: 8 }, true), true);
+  assert.equal(beats({ kg: 60, reps: 8 }, undefined), false);
+  assert.equal(improved([{ kg: 60, reps: 10 }], [{ kg: 62.5, reps: 6 }]), true); // 추정 1RM 80 > 75
+  assert.equal(improved([{ kg: 60, reps: 8 }], [{ kg: 60, reps: 8 }]), false);
+  assert.equal(improved([{ kg: 0, reps: 12 }], [{ kg: 0, reps: 10 }]), true);
+  assert.equal(improved([{ kg: 25, reps: 8 }], [{ kg: 30, reps: 8 }], true), true);
+  assert.equal(improved([{ kg: 60, reps: 8 }], null), false);
+  assert.deepEqual(lastEntry([ses('2026-12-10', 80)], 'squat').date, '2026-12-10');
+});
+test('주별 평균은 기록한 날만 나눈다', () => {
+  const s = { meals: [meal('2026-12-14', 100), meal('2026-12-15', 140)], sessions: [ses('2026-12-14', 80)] };
+  const [w] = weekly(s, 1, '2026-12-18');
+  assert.deepEqual([w.avg.p, w.count, w.volume], [120, 1, 1500]);
+  const r = trainVsRest(s);
+  assert.deepEqual([r.train.p, r.rest.p], [100, 140]);
+});
