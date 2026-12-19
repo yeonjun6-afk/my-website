@@ -11,10 +11,11 @@ function settingsDialog() {
   openDialog(`
     <form data-form="settings">
       <div class="head"><h2>설정</h2><button type="button" class="x" data-act="close" aria-label="닫기">×</button></div>
-      <p class="dim">하루 목표. 비워두면 합계만 표시합니다. 증량 기준 추천: 2,800~3,000kcal, 단백질 120~130g</p>
+      <p class="dim">하루 목표. 비워두면 합계만 표시합니다. 주간 평균 체중이 주 0.3~0.7kg씩 늘도록 조절하세요.</p>
       ${field('kcal', '칼로리 (kcal)', state.goals.kcal)}
       <div class="three">${field('c', '탄수화물 g', state.goals.c)}${field('p', '단백질 g', state.goals.p)}${field('f', '지방 g', state.goals.f)}</div>
       ${field('weight', '목표 체중 (kg). 비워도 됩니다', state.goals.weight)}
+      <div class="row">${field('smm', '목표 골격근량 kg', state.goals.smm)}${field('bf', '목표 체지방률 %', state.goals.bf)}</div>
       <label class="checkrow"><input type="checkbox" name="timer" ${state.rest ? 'checked' : ''}>세트를 완료하면 휴식 타이머 시작</label>
       <p class="dim">휴식 시간은 종목마다 다릅니다. 운동 탭 → 종목 관리에서 종목별로 바꿀 수 있습니다.</p>
 
@@ -65,7 +66,7 @@ export async function importFile(el) {
 
 export const forms = {
   settings: (form, d) => {
-    for (const k of ['kcal', 'c', 'p', 'f', 'weight']) state.goals[k] = Number(d[k]) || 0;
+    for (const k of ['kcal', 'c', 'p', 'f', 'weight', 'smm', 'bf']) state.goals[k] = Number(d[k]) || 0;
     state.rest = d.timer === 'on' ? 1 : 0; // 휴식 타이머 켜기/끄기
     const key = (d.apikey || '').trim();
     if (key) setKey(key);

@@ -38,14 +38,59 @@ export function sumMacros(list) {
   return { kcal: Math.round(t.kcal), c: round1(t.c), p: round1(t.p), f: round1(t.f) };
 }
 
-// 해당 종목(id)을 마지막으로 했을 때의 {date, sets}
-export function lastEntry(sessions, ex) {
-  const hits = sessions.filter((s) => s.items.some((i) => i.ex === ex));
-  if (!hits.length) return null;
-  const last = hits.reduce((a, b) => (b.date >= a.date ? b : a));
-  return { date: last.date, sets: last.items.find((i) => i.ex === ex).sets.map(({ kg, reps }) => ({ kg, reps })) };
+// 세트: {kg, reps, w?}. w가 true면 워밍업 세트라 볼륨·기록 비교·1RM에서 뺀다.
+export const workSets = (sets) => sets.filter((s) => !s.w);
+const copySet = ({ kg, reps, w }) => (w ? { kg, reps, w: true } : { kg, reps });
+
+// 해당 종목(id)의 기록을 최근 것부터 n개: [{date, sets, note?, feel?}]
+export function entriesFor(sessions, ex, n = Infinity) {
+  const out = [];
+  for (const s of sessions)
+    for (const i of s.items)
+      if (i.ex === ex) out.push({ date: s.date, sets: i.sets.map(copySet), ...(i.note ? { note: i.note } : {}), ...(i.feel ? { feel: i.feel } : {}) });
+  // 같은 날 두 번 했으면 나중에 저장한 것이 먼저 오게 뒤집은 뒤 정렬한다
+  return out.reverse().sort((a, b) => b.date.localeCompare(a.date)).slice(0, n);
 }
+
+// 해당 종목(id)을 마지막으로 했을 때의 {date, sets, note?, feel?}
+export const lastEntry = (sessions, ex) => entriesFor(sessions, ex, 1)[0] ?? null;
 export const lastSets = (sessions, ex) => lastEntry(sessions, ex)?.sets ?? null;
+
+// sets[j]와 비교할 지난번 세트: 워밍업은 워밍업끼리, 본 세트는 본 세트끼리 순서대로 짝짓는다
+export function matchPrev(prevSets, sets, j) {
+  if (!prevSets) return undefined;
+  const w = !!sets[j].w;
+  const k = sets.slice(0, j).filter((s) => !!s.w === w).length;
+  return prevSets.filter((s) => !!s.w === w)[k];
+}
+
+// 워밍업 세트 무게: 본 세트 첫 무게의 40% → 60% → 80%를 기구 단위(step)로 반올림, 횟수는 10 → 6 → 4
+export function warmupSet(workKg, n, step, minKg = 0) {
+  const pct = Math.min(0.4 + 0.2 * n, 0.9);
+  const kg = Math.max(minKg, Math.round((workKg * pct) / step) * step);
+  return { kg: Math.round(kg * 100) / 100, reps: Math.max(3, 10 - 3 * n), w: true };
+}
+
+// 원판 계산: 한쪽에 끼울 원판. bar는 봉 무게(스미스·원판 머신은 0, 입력한 무게가 양쪽 합계).
+export function platesPerSide(total, bar = 20, plates = [20, 15, 10, 5, 2.5, 1.25]) {
+  let side = (total - bar) / 2;
+  if (side < 0) return null;
+  const out = [];
+  for (const p of plates) while (side >= p - 1e-9) { out.push(p); side -= p; }
+  return { plates: out, rest: Math.round(side * 2 * 100) / 100 }; // rest: 원판으로 맞출 수 없는 무게(양쪽 합계)
+}
+
+// 기간 [from, to] 동안 부위별 본 세트 수. partOf(ex) → 부위 이름
+export function setsByPart(sessions, partOf, from, to) {
+  const out = {};
+  for (const s of sessions)
+    if (s.date >= from && s.date <= to)
+      for (const i of s.items) {
+        const p = partOf(i.ex);
+        out[p] = (out[p] ?? 0) + workSets(i.sets).length;
+      }
+  return out;
+}
 
 // 세트 하나가 지난번 같은 세트보다 나은지. lower면 무게가 낮을수록 낫다(보조 머신).
 // 무게가 같으면 횟수가 많을수록 낫다.
@@ -60,6 +105,8 @@ export const e1rm = (kg, reps) => (reps > 1 ? kg * (1 + reps / 30) : reps === 1 
 
 // 종목 단위로 지난번보다 나아졌는지: 가장 좋은 세트끼리 비교한다
 export function improved(curSets, prevSets, lower = false) {
+  curSets = workSets(curSets);
+  prevSets = prevSets && workSets(prevSets);
   if (!curSets.length || !prevSets?.length) return false;
   if (lower) {
     const best = (ss) => ss.reduce((a, b) => (beats(b, a, true) ? b : a));
@@ -72,9 +119,9 @@ export function improved(curSets, prevSets, lower = false) {
   return Math.max(...curSets.map((s) => s.reps)) > Math.max(...prevSets.map((s) => s.reps));
 }
 
-// 보조 머신 종목(assist)은 무게가 들어 올린 무게가 아니라서 볼륨에서 뺀다
+// 보조 머신 종목(assist)은 무게가 들어 올린 무게가 아니라서, 워밍업은 본 운동이 아니라서 볼륨에서 뺀다
 export const volume = (session) =>
-  session.items.reduce((a, i) => (i.assist ? a : a + i.sets.reduce((b, s) => b + s.kg * s.reps, 0)), 0);
+  session.items.reduce((a, i) => (i.assist ? a : a + workSets(i.sets).reduce((b, s) => b + s.kg * s.reps, 0)), 0);
 
 // [{date, rm, kg, reps}] 날짜별 추정 1RM. 그날 1RM이 가장 높게 나온 세트를 함께 돌려준다.
 export function e1rmByDate(sessions, ex) {
@@ -82,7 +129,7 @@ export function e1rmByDate(sessions, ex) {
   for (const s of sessions)
     for (const i of s.items)
       if (i.ex === ex)
-        for (const x of i.sets) {
+        for (const x of workSets(i.sets)) {
           const rm = round1(e1rm(x.kg, x.reps));
           if (rm > 0 && rm > (map.get(s.date)?.rm ?? 0)) map.set(s.date, { date: s.date, rm, kg: x.kg, reps: x.reps });
         }

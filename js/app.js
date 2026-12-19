@@ -67,14 +67,17 @@ const actions = {
   close: closeDialog,
   ...food.actions, ...workout.actions, ...history.actions, ...settings.actions, ...weight.actions,
 };
-const forms = { ...food.forms, ...workout.forms, ...settings.forms, ...weight.forms };
+const forms = { ...food.forms, ...workout.forms, ...settings.forms, ...weight.forms, ...history.forms };
 
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (el) actions[el.dataset.act]?.(el);
 });
 const inputs = { ...food.inputs, ...workout.inputs };
-document.addEventListener('input', (e) => inputs[e.target.id]?.(e.target));
+document.addEventListener('input', (e) => {
+  if (e.target.dataset.note != null) workout.noteInput(e.target);
+  else inputs[e.target.id]?.(e.target);
+});
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.set) workout.setInput(el);

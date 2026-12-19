@@ -1,10 +1,13 @@
 import { state, save, uid, exById } from './store.js';
-import { beats, improved, lastEntry, lastSets, volume, ymd } from './calc.js';
+import { beats, e1rm, entriesFor, improved, lastEntry, lastSets, matchPrev, platesPerSide, volume, warmupSet, workSets, ymd } from './calc.js';
 import { KINDS, PARTS, defaultRest, mmss, restOf } from './exercises.js';
-import { ui, render, esc, num, openDialog, closeDialog, toast } from './ui.js';
+import { ui, render, esc, num, openDialog, closeDialog, toast, setsText, FEEL } from './ui.js';
 
 const kindOf = (ex) => KINDS[exById(ex).kind] ?? KINDS.barbell;
 const stepOf = (ex) => exById(ex).step || kindOf(ex).step;
+// 원판 계산을 보여줄 기구와 봉 무게 (스미스·원판 머신은 입력한 무게가 이미 원판 합계)
+const BAR = { barbell: 20, smith: 0, plate: 0 };
+const md = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 
 const newItem = (ex) => {
   const start = kindOf(ex).start;
@@ -31,7 +34,6 @@ export function view() {
     <div class="stepper ${up ? 'up' : ''}">${step(i, j, k, -n, `${unit} 줄이기`)}
       <label><input type="number" inputmode="decimal" step="any" min="0" data-set="${i},${j},${k}" value="${Number(s[k])}" aria-label="${j + 1}세트 ${unit}${prev != null ? `, 지난번 ${num(prev)}` : ''}"><small>${prev != null ? `지난 ${num(prev)}` : unit}</small></label>
       ${step(i, j, k, n, `${unit} 늘리기`)}</div>`;
-  const md = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
 
   return `
     <header><p class="kicker">In session</p><h1>${esc(partsName(d.items))}</h1></header>
@@ -42,25 +44,38 @@ export function view() {
       const last = lastEntry(state.sessions, it.ex);
       const doneSets = it.sets.filter((s) => s.done);
       const pr = improved(doneSets, last?.sets, lower);
+      const nWork = workSets(it.sets).length, nWarm = it.sets.length - nWork;
+      let no = 0; // 본 세트 번호 (워밍업은 W로 표시)
       return `
       <section class="block">
         <div class="head"><div><h2>${esc(exById(it.ex).name)}${pr ? ' <span class="badge">기록 경신</span>' : ''}</h2>
           <p class="dim">${esc(k.hint)} · 휴식 ${mmss(restOf(exById(it.ex)))}</p>
-          <p class="dim">${last ? `지난번 ${md(last.date)}: ${last.sets.map((x) => `${num(x.kg)}×${num(x.reps)}`).join(', ')}` : '처음 하는 종목'}</p></div>
+          <p class="dim">${last ? `지난번 ${md(last.date)}: ${setsText(last.sets)}${last.feel ? ` · ${FEEL[last.feel]}` : ''}` : '처음 하는 종목'}</p>
+          ${last?.note ? `<p class="dim">지난 메모: <b>${esc(last.note)}</b></p>` : ''}</div>
           <button class="x text" data-act="item-del" data-i="${i}" aria-label="종목 빼기">Remove</button></div>
+        <div class="tools"><button class="x text" data-act="ex-history" data-id="${esc(it.ex)}">History</button>
+          ${exById(it.ex).kind in BAR ? `<button class="x text" data-act="plates" data-i="${i}">Plates</button>` : ''}</div>
         ${it.sets.map((s, j) => {
-          const p = last?.sets[j];
+          const p = matchPrev(last?.sets, it.sets, j);
           const kgUp = !!p && (lower ? s.kg < p.kg : s.kg > p.kg);
           const kgDown = !!p && (lower ? s.kg > p.kg : s.kg < p.kg);
           const repsUp = !!p && s.reps > p.reps && !kgDown;
+          const label = s.w ? 'W' : ++no;
+          const name = s.w ? '워밍업 세트' : `${no}세트`;
           return `
-          <div class="set ${s.done ? 'done' : ''} ${s.done && beats(s, p, lower) ? 'pr' : ''}">
-            <button class="check" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${!!s.done}" aria-label="${j + 1}세트 완료">${s.done ? '✓' : j + 1}</button>
-            ${cell(i, j, s, 'kg', stepOf(it.ex), k.unit, p?.kg, kgUp)}${cell(i, j, s, 'reps', 1, '회', p?.reps, repsUp)}
+          <div class="set ${s.w ? 'warm' : ''} ${s.done ? 'done' : ''} ${s.done && !s.w && beats(s, p, lower) ? 'pr' : ''}">
+            <button class="check" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${!!s.done}" aria-label="${name} 완료">${s.done ? '✓' : label}</button>
+            ${cell(i, j, s, 'kg', stepOf(it.ex), k.unit, p?.kg, !s.w && kgUp)}${cell(i, j, s, 'reps', 1, '회', p?.reps, !s.w && repsUp)}
           </div>`;
         }).join('')}
         <div class="row"><button class="btn" data-act="set-add" data-i="${i}">세트 추가</button>
-        ${it.sets.length > 1 ? `<button class="btn ghost" data-act="set-del" data-i="${i}">마지막 세트 삭제</button>` : ''}</div>
+          <button class="btn" data-act="warm-add" data-i="${i}">워밍업 추가</button></div>
+        ${nWork > 1 || nWarm ? `<div class="row">
+          ${nWork > 1 ? `<button class="btn ghost" data-act="set-del" data-i="${i}">마지막 세트 삭제</button>` : ''}
+          ${nWarm ? `<button class="btn ghost" data-act="warm-del" data-i="${i}">워밍업 삭제</button>` : ''}</div>` : ''}
+        <div class="chips feel" role="group" aria-label="체감 난이도">${Object.entries(FEEL).map(([v, t]) =>
+          `<button data-act="feel" data-i="${i}" data-v="${v}" aria-pressed="${it.feel === Number(v)}">${t}</button>`).join('')}</div>
+        <input data-note="${i}" maxlength="100" placeholder="메모 (예: 1개 더 가능, 자세 무너짐)" aria-label="${esc(exById(it.ex).name)} 메모" value="${esc(it.note)}">
       </section>`;
     }).join('')}
     <button class="btn" data-act="ex-pick" data-for="draft">종목 추가</button>
@@ -124,6 +139,36 @@ function exDialog(e) {
     </form>`);
 }
 
+// ---- 종목별 지난 기록 (최근 10번) ----
+function historyDialog(ex) {
+  const e = exById(ex);
+  const list = entriesFor(state.sessions, ex, 10);
+  const best = (sets) => Math.max(0, ...workSets(sets).map((s) => e1rm(s.kg, s.reps)));
+  openDialog(`
+    <div class="head"><h2>${esc(e.name)}</h2><button class="x" data-act="close" aria-label="닫기">×</button></div>
+    ${list.length ? list.map((x) => `
+      <div class="line"><div><b>${md(x.date)}</b> ${x.feel ? `<span class="dim">${FEEL[x.feel]}</span>` : ''}
+        <p class="dim">${setsText(x.sets)}</p>${x.note ? `<p class="dim">메모: ${esc(x.note)}</p>` : ''}</div>
+        ${e.kind !== 'assist' && best(x.sets) ? `<span class="dim">1RM <b>${num(best(x.sets))}</b></span>` : ''}</div>`).join('')
+      : '<p class="empty">아직 끝낸 기록이 없습니다.</p>'}`);
+}
+
+// ---- 원판 계산: 이 종목에 적힌 무게마다 한쪽에 끼울 원판 ----
+function platesDialog(it) {
+  const e = exById(it.ex);
+  const bar = BAR[e.kind];
+  const kgs = [...new Set(it.sets.map((s) => s.kg))].sort((a, b) => a - b);
+  const rows = kgs.map((kg) => {
+    const r = platesPerSide(kg, bar);
+    const txt = !r ? `봉(${bar}kg)보다 가볍습니다` : r.plates.length ? r.plates.map(num).join(' + ') : '원판 없음';
+    return `<div class="line"><b class="n plate-kg">${num(kg)}kg</b><span>${txt}${r?.rest ? ` <span class="dim">(${num(r.rest)}kg 못 맞춤)</span>` : ''}</span></div>`;
+  }).join('');
+  openDialog(`
+    <div class="head"><h2>원판 계산</h2><button class="x" data-act="close" aria-label="닫기">×</button></div>
+    <p class="dim">${bar ? `봉 ${bar}kg 포함 총 무게 기준.` : '양쪽 원판 합계 기준.'} 한쪽에 끼울 원판입니다. (20·15·10·5·2.5·1.25kg)</p>
+    ${rows}`);
+}
+
 // ---- 휴식 타이머: 끝나는 시각을 기준으로 계산해 화면을 껐다 켜도 맞다 ----
 let endAt = 0, tick = 0, audio = null;
 
@@ -184,19 +229,49 @@ export const actions = {
     const s = it.sets[el.dataset.j];
     s.done = !s.done;
     save(); render();
-    if (s.done) startTimer(restOf(exById(it.ex)));
+    // 워밍업 뒤에는 짧게 쉰다
+    if (s.done) startTimer(s.w ? Math.min(60, restOf(exById(it.ex))) : restOf(exById(it.ex)));
   },
   'set-add': (el) => {
     const { sets } = state.draft.items[el.dataset.i];
-    sets.push({ ...sets.at(-1), done: false });
+    const base = workSets(sets).at(-1) ?? sets.at(-1);
+    sets.push({ kg: base.kg, reps: base.reps, done: false });
     save(); render();
   },
   'set-del': (el) => {
     const { sets } = state.draft.items[el.dataset.i];
-    if (sets.at(-1).done && !confirm('완료한 세트입니다. 삭제할까요?')) return;
-    sets.pop();
+    const j = sets.findLastIndex((s) => !s.w);
+    if (sets[j].done && !confirm('완료한 세트입니다. 삭제할까요?')) return;
+    sets.splice(j, 1);
     save(); render();
   },
+  // 워밍업은 본 세트 앞에 쌓는다. 무게는 첫 본 세트의 40% → 60% → 80%
+  'warm-add': (el) => {
+    const it = state.draft.items[el.dataset.i];
+    const n = it.sets.filter((s) => s.w).length;
+    const work = workSets(it.sets)[0] ?? it.sets[0];
+    const k = exById(it.ex).kind;
+    const s = k === 'assist' || k === 'body'
+      ? { kg: work.kg, reps: Math.max(3, 10 - 3 * n), w: true }
+      : warmupSet(work.kg, n, stepOf(it.ex), k === 'barbell' ? 20 : 0);
+    it.sets.splice(n, 0, { ...s, done: false });
+    save(); render();
+  },
+  'warm-del': (el) => {
+    const { sets } = state.draft.items[el.dataset.i];
+    const j = sets.findLastIndex((s) => s.w);
+    if (sets[j].done && !confirm('완료한 워밍업 세트입니다. 삭제할까요?')) return;
+    sets.splice(j, 1);
+    save(); render();
+  },
+  feel: (el) => {
+    const it = state.draft.items[el.dataset.i];
+    const v = Number(el.dataset.v);
+    it.feel = it.feel === v ? undefined : v; // 다시 누르면 해제
+    save(); render();
+  },
+  'ex-history': (el) => historyDialog(el.dataset.id),
+  plates: (el) => platesDialog(state.draft.items[el.dataset.i]),
   'item-del': (el) => {
     const it = state.draft.items[el.dataset.i];
     if (it.sets.some((s) => s.done) && !confirm(`완료한 세트가 있습니다. ${exById(it.ex).name}을(를) 뺄까요?`)) return;
@@ -209,9 +284,11 @@ export const actions = {
       .map((i) => ({
         ex: i.ex,
         ...(exById(i.ex).kind === 'assist' ? { assist: true } : {}),
-        sets: i.sets.filter((s) => s.done).map(({ kg, reps }) => ({ kg, reps })),
+        ...(i.note?.trim() ? { note: i.note.trim() } : {}),
+        ...(i.feel ? { feel: i.feel } : {}),
+        sets: i.sets.filter((s) => s.done).map(({ kg, reps, w }) => (w ? { kg, reps, w: true } : { kg, reps })),
       }))
-      .filter((i) => i.sets.length);
+      .filter((i) => workSets(i.sets).length); // 워밍업만 한 종목은 기록하지 않는다
     if (!items.length) { toast('완료 표시한 세트가 없습니다'); return; }
     const left = d.items.flatMap((i) => i.sets).filter((s) => !s.done).length;
     if (left && !confirm(`완료하지 않은 ${left}세트는 기록되지 않습니다. 끝낼까요?`)) return;
@@ -255,6 +332,12 @@ export const actions = {
 export const inputs = {
   exq: (el) => { pick.q = el.value; document.getElementById('exlist').innerHTML = pickList(); },
 };
+
+// 종목 메모. 입력 중에 다시 그리면 글자가 끊기므로 저장만 한다
+export function noteInput(el) {
+  state.draft.items[el.dataset.note].note = el.value;
+  save();
+}
 
 // 중량·횟수를 키보드로 직접 고친 경우
 export function setInput(el) {

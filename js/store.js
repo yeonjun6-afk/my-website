@@ -22,20 +22,23 @@ const seedFoods = [
 const catalog = () => CATALOG.map(([id, name, part, kind]) => ({ id, name, part, kind }));
 
 const initial = () => ({
-  v: 3,
-  goals: { kcal: 0, c: 0, p: 0, f: 0, weight: 0 }, // 0이면 목표 없음
+  v: 4,
+  goals: { kcal: 0, c: 0, p: 0, f: 0, weight: 0, smm: 0, bf: 0 }, // 0이면 목표 없음. smm 골격근량 kg, bf 체지방률 %
   weights: [], // {date, kg} 하루에 하나
+  inbody: [], // {date, kg?, smm?, bf?} 인바디 잰 날만. 하루에 하나
   rest: 90,
   foods: seedFoods,
   meals: [], // {id,date,slot,name,g,kcal,c,p,f} 기록 당시 값을 그대로 보관
   exercises: catalog(),
   routines: [], // 지금은 쓰지 않는다. 운동은 매번 종목을 하나씩 추가한다.
-  sessions: [], // {id,date,name,items:[{ex,assist?,sets:[{kg,reps}]}]}
+  // {id,date,name,items:[{ex,assist?,note?,feel?,sets:[{kg,reps,w?}]}]}
+  // w: 워밍업 세트, note: 종목 메모, feel: 체감 1 여유 / 2 적당 / 3 한계
+  sessions: [],
   draft: null, // 진행 중인 운동. 앱을 닫아도 남는다.
 });
 
 export function isValid(d) {
-  return !!d && [1, 2, 3].includes(d.v) && !!d.goals &&
+  return !!d && [1, 2, 3, 4].includes(d.v) && !!d.goals &&
     ['foods', 'meals', 'routines', 'sessions'].every((k) => Array.isArray(d[k])) &&
     (d.v === 1 || Array.isArray(d.exercises));
 }
@@ -67,6 +70,11 @@ function migrate(d) {
   if (d.v === 2) {
     d.weights = [];
     d.v = 3;
+  }
+  // v4: 인바디 기록 추가. 세트의 워밍업 표시(w)와 종목 메모는 없어도 되는 값이라 변환하지 않는다.
+  if (d.v === 3) {
+    d.inbody = [];
+    d.v = 4;
   }
   // 앱 업데이트로 기본 종목이 늘었으면 빠진 것만 더한다
   const have = new Set(d.exercises.map((e) => e.id));

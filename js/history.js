@@ -1,6 +1,7 @@
 import { state, save, exById } from './store.js';
-import { e1rmByDate, parseYmd, sumMacros, volume, weekly, ymd } from './calc.js';
-import { ui, render, esc, num, dateLabel, macroText } from './ui.js';
+import { addDays, e1rmByDate, parseYmd, setsByPart, sumMacros, volume, weekStart, weekly, ymd } from './calc.js';
+import { PARTS } from './exercises.js';
+import { ui, render, esc, num, dateLabel, macroText, setsText, FEEL, openDialog, closeDialog, toast } from './ui.js';
 import { mealsOn } from './food.js';
 
 function calendar() {
@@ -33,7 +34,7 @@ function dayDetail() {
       ${meals.length ? `<p><b>${num(t.kcal)} kcal</b> <span class="mt">${macroText(t)}</span></p>` : ''}
       ${ss.map((s) => `
         <div class="line"><div><b>${esc(s.name)}</b> <span class="dim">볼륨 ${num(volume(s))}kg</span>
-          ${s.items.map((i) => `<p class="dim">${esc(exById(i.ex).name)}:${i.sets.map((x) => `${num(x.kg)}×${num(x.reps)}`).join(', ')}</p>`).join('')}</div>
+          ${s.items.map((i) => `<p class="dim">${esc(exById(i.ex).name)}: ${setsText(i.sets)}${i.feel ? ` · ${FEEL[i.feel]}` : ''}${i.note ? ` · ${esc(i.note)}` : ''}</p>`).join('')}</div>
           <button class="x" data-act="session-del" data-id="${esc(s.id)}" aria-label="${esc(s.name)} 기록 삭제">×</button></div>`).join('')}
       ${!meals.length && !ss.length ? '<p class="dim">이 날은 기록이 없습니다.</p>' : ''}
       <button class="btn" data-act="tab" data-tab="food">이 날 식단 열기</button>
@@ -88,7 +89,76 @@ function link() {
     </section>`;
 }
 
-export const view = () => calendar() + dayDetail() + chart() + link();
+// 부위별 주간 세트 수. 근육 성장에는 부위당 주 10~20세트가 흔히 쓰는 기준이다.
+function partSets() {
+  const from = weekStart(ymd());
+  const partOf = (ex) => exById(ex).part;
+  const now = setsByPart(state.sessions, partOf, from, addDays(from, 6));
+  const prev = setsByPart(state.sessions, partOf, addDays(from, -7), addDays(from, -1));
+  const rows = PARTS.filter((p) => now[p] || prev[p]);
+  const cls = (n) => (n >= 10 ? 'ok' : 'lo');
+  return `
+    <section class="block"><h2>부위별 세트 수</h2>
+      <table><thead><tr><th>부위</th><th>이번 주</th><th>지난주</th></tr></thead><tbody>
+        ${rows.map((p) => `<tr><th>${p}</th><td class="${cls(now[p] ?? 0)}">${now[p] ?? 0}</td><td>${prev[p] ?? 0}</td></tr>`).join('')
+          || '<tr><td colspan="3">이번 주와 지난주 운동 기록이 없습니다.</td></tr>'}
+      </tbody></table>
+      <p class="dim">워밍업은 빼고 셉니다. 근육을 키우려면 부위당 주 10~20세트가 일반적인 기준입니다. 이번 주 10세트 이상은 청동색으로 표시됩니다.</p>
+    </section>`;
+}
+
+// ---- 인바디: 자주 재지 않아서 그래프 없이 표로만 본다 ----
+const IB = [['kg', '체중', 'kg'], ['smm', '골격근', 'kg'], ['bf', '체지방', '%']];
+
+function inbody() {
+  const list = [...(state.inbody ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  const g = state.goals;
+  const goal = [g.smm && `골격근 ${num(g.smm)}kg`, g.bf && `체지방 ${num(g.bf)}%`].filter(Boolean).join(' · ');
+  // 바로 전 기록과의 차이
+  const diff = (i, k) => {
+    const cur = list[i][k], before = list.slice(i + 1).find((x) => x[k] != null)?.[k];
+    if (cur == null || before == null || cur === before) return '';
+    const d = Math.round((cur - before) * 10) / 10;
+    return `<small class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${num(Math.abs(d))}</small>`;
+  };
+  return `
+    <section class="block"><div class="head"><h2>인바디</h2><button class="x text" data-act="ib-add">Add</button></div>
+      ${list.length ? `<table class="ib"><thead><tr><th>날짜</th>${IB.map(([, t, u]) => `<th>${t} ${u}</th>`).join('')}</tr></thead><tbody>
+        ${list.slice(0, 10).map((x, i) => `<tr><th><button class="pick" data-act="ib-edit" data-date="${x.date}" aria-label="${dateLabel(x.date)} 인바디 수정">${x.date.slice(2).replaceAll('-', '.')}</button></th>
+          ${IB.map(([k]) => `<td>${x[k] != null ? num(x[k]) : '–'}${diff(i, k)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table>` : '<p class="dim">인바디를 잰 날 Add를 눌러 기록하세요. 날짜를 누르면 고칠 수 있습니다.</p>'}
+      ${goal ? `<p class="dim">목표: ${goal}</p>` : ''}
+    </section>`;
+}
+
+function inbodyDialog(date) {
+  const x = state.inbody.find((r) => r.date === date);
+  const field = (k, label, unit) => `<label>${label} ${unit}
+    <input name="${k}" type="number" inputmode="decimal" step="0.1" min="0" value="${x?.[k] ?? ''}"></label>`;
+  openDialog(`
+    <form data-form="inbody" data-old="${x?.date ?? ''}">
+      <div class="head"><h2>${x ? '인바디 수정' : '인바디 기록'}</h2><button type="button" class="x" data-act="close" aria-label="닫기">×</button></div>
+      <label>잰 날<input name="date" type="date" required max="${ymd()}" value="${x?.date ?? ymd()}"></label>
+      <div class="three">${IB.map(([k, t, u]) => field(k, t, u)).join('')}</div>
+      <p class="dim">결과지에 있는 값만 적어도 됩니다.</p>
+      <button class="btn main">저장</button>
+      ${x ? `<button type="button" class="btn danger" data-act="ib-del" data-date="${x.date}">이 기록 삭제</button>` : ''}
+    </form>`);
+}
+
+export const view = () => calendar() + dayDetail() + chart() + partSets() + inbody() + link();
+
+export const forms = {
+  inbody: (form, d) => {
+    const rec = { date: d.date };
+    for (const [k] of IB) if (d[k] !== '' && Number(d[k]) > 0) rec[k] = Math.round(Number(d[k]) * 10) / 10;
+    if (Object.keys(rec).length < 2) { alert('값을 하나 이상 적어 주세요.'); return; }
+    if (rec.bf > 70 || rec.kg > 250) { alert('값을 확인해 주세요.'); return; }
+    state.inbody = state.inbody.filter((r) => r.date !== form.dataset.old && r.date !== rec.date);
+    state.inbody.push(rec);
+    save(); closeDialog(); render(); toast('인바디 저장');
+  },
+};
 
 export const actions = {
   month: (el) => {
@@ -98,6 +168,13 @@ export const actions = {
   },
   select: (el) => { ui.date = el.dataset.date; render(); },
   lift: (el) => { ui.exercise = el.dataset.id; render(); },
+  'ib-add': () => inbodyDialog(null),
+  'ib-edit': (el) => inbodyDialog(el.dataset.date),
+  'ib-del': (el) => {
+    if (!confirm('이 인바디 기록을 삭제할까요?')) return;
+    state.inbody = state.inbody.filter((r) => r.date !== el.dataset.date);
+    save(); closeDialog(); render();
+  },
   'session-del': (el) => {
     if (!confirm('이 운동 기록을 삭제할까요?')) return;
     state.sessions = state.sessions.filter((s) => s.id !== el.dataset.id);

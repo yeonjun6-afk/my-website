@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, improved, kcalFrom, lastEntry, lastSets, scaleFood, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
+import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, setsByPart, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
 
 const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
 const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
@@ -51,6 +51,52 @@ test('지난번과 비교해 기록 경신을 판단한다', () => {
   assert.equal(improved([{ kg: 25, reps: 8 }], [{ kg: 30, reps: 8 }], true), true);
   assert.equal(improved([{ kg: 60, reps: 8 }], null), false);
   assert.deepEqual(lastEntry([ses('2026-12-10', 80)], 'squat').date, '2026-12-10');
+});
+test('워밍업 세트는 볼륨·1RM·기록 비교에서 빠지고, 같은 종류끼리 짝짓는다', () => {
+  const sets = [{ kg: 20, reps: 10, w: true }, { kg: 100, reps: 1, w: true }, { kg: 60, reps: 8 }];
+  const s = { date: '2026-12-19', items: [{ ex: 'squat', sets }] };
+  assert.equal(volume(s), 480);
+  assert.deepEqual(e1rmByDate([s], 'squat').map((x) => x.kg), [60]);
+  assert.equal(improved(sets, [{ kg: 60, reps: 8 }]), false);
+  assert.deepEqual(lastSets([s], 'squat')[0], { kg: 20, reps: 10, w: true });
+  const prev = [{ kg: 20, reps: 10, w: true }, { kg: 55, reps: 8 }, { kg: 55, reps: 7 }];
+  const cur = [{ kg: 60, reps: 8 }, { kg: 30, reps: 6, w: true }, { kg: 60, reps: 8 }];
+  assert.deepEqual(matchPrev(prev, cur, 0), { kg: 55, reps: 8 });
+  assert.deepEqual(matchPrev(prev, cur, 1), { kg: 20, reps: 10, w: true });
+  assert.deepEqual(matchPrev(prev, cur, 2), { kg: 55, reps: 7 });
+  assert.equal(matchPrev(null, cur, 0), undefined);
+});
+test('워밍업 무게는 본 세트의 40·60·80%를 기구 단위로 반올림', () => {
+  assert.deepEqual(warmupSet(60, 0, 2.5, 20), { kg: 25, reps: 10, w: true });
+  assert.deepEqual(warmupSet(60, 1, 2.5, 20), { kg: 35, reps: 7, w: true });
+  assert.deepEqual(warmupSet(30, 0, 2.5, 20), { kg: 20, reps: 10, w: true }); // 봉보다 가볍게는 안 된다
+});
+test('원판 계산: 한쪽에 끼울 원판', () => {
+  assert.deepEqual(platesPerSide(80), { plates: [20, 10], rest: 0 });
+  assert.deepEqual(platesPerSide(62.5), { plates: [20, 1.25], rest: 0 });
+  assert.deepEqual(platesPerSide(20), { plates: [], rest: 0 });
+  assert.equal(platesPerSide(15), null);
+  assert.deepEqual(platesPerSide(61, 20), { plates: [20], rest: 1 });
+  assert.deepEqual(platesPerSide(70, 0), { plates: [20, 15], rest: 0 });
+});
+test('부위별 세트 수는 기간 안의 본 세트만 센다', () => {
+  const ss = [
+    { date: '2026-12-15', items: [{ ex: 'squat', sets: [{ kg: 20, reps: 10, w: true }, { kg: 60, reps: 8 }, { kg: 60, reps: 8 }] }, { ex: 'bench', sets: [{ kg: 50, reps: 8 }] }] },
+    { date: '2026-12-08', items: [{ ex: 'squat', sets: [{ kg: 60, reps: 8 }] }] },
+  ];
+  const part = { squat: '하체', bench: '가슴' };
+  assert.deepEqual(setsByPart(ss, (ex) => part[ex], '2026-12-14', '2026-12-20'), { 하체: 2, 가슴: 1 });
+});
+test('종목 기록 목록은 최근 것부터, 메모와 체감을 함께', () => {
+  const ss = [
+    { date: '2026-12-01', items: [{ ex: 'bench', sets: [{ kg: 50, reps: 8 }] }] },
+    { date: '2026-12-10', items: [{ ex: 'bench', note: '1개 더 가능', feel: 1, sets: [{ kg: 55, reps: 8 }] }] },
+  ];
+  const list = entriesFor(ss, 'bench');
+  assert.deepEqual(list.map((x) => x.date), ['2026-12-10', '2026-12-01']);
+  assert.equal(list[0].note, '1개 더 가능');
+  assert.equal(lastEntry(ss, 'bench').feel, 1);
+  assert.equal(entriesFor(ss, 'bench', 1).length, 1);
 });
 test('주별 평균은 기록한 날만 나눈다', () => {
   const s = { meals: [meal('2026-12-14', 100), meal('2026-12-15', 140)], sessions: [ses('2026-12-14', 80)] };

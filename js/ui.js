@@ -11,6 +11,11 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 export const num = (n) => (Number(n) || 0).toLocaleString('ko-KR', { maximumFractionDigits: 1 });
 
+// 세트 목록 글자: "W 20×10, 60×8"
+export const setsText = (sets) => sets.map((x) => `${x.w ? 'W ' : ''}${num(x.kg)}×${num(x.reps)}`).join(', ');
+// 종목 체감 난이도 (세트마다 적으면 느려서 종목 단위로 하나만 고른다)
+export const FEEL = { 1: '여유', 2: '적당', 3: '한계' };
+
 export function dateLabel(s) {
   const d = parseYmd(s);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
