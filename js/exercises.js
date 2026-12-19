@@ -1,7 +1,8 @@
 // 기본 종목 목록. id는 기록이 연결되는 고유번호라 절대 바꾸지 않는다.
 // 이름은 바꿔도 된다. 새 종목은 끝에 추가하면 기존 사용자에게도 자동으로 더해진다.
 
-export const PARTS = ['가슴', '등', '하체', '어깨', '팔', '복근', '기타'];
+// 어깨는 전면·측면·후면을 모두 '어깨'로 센다. 팔은 이두·삼두로 나눈다(사용자 요청).
+export const PARTS = ['가슴', '등', '하체', '어깨', '이두', '삼두', '복근', '기타'];
 
 // 무게 기록 방식 (Strong, Hevy 같은 운동 기록 앱의 관례를 따른다)
 // step: +/- 버튼 한 번에 바뀌는 무게, start: 처음 하는 종목의 시작 무게
@@ -69,14 +70,14 @@ export const CATALOG = [
   ['incline-rear-delt', '인클라인 리어 델트 레이즈', '어깨', 'dumbbell'],
   ['face-pull', '페이스풀', '어깨', 'cable'],
 
-  ['barbell-curl', '바벨컬', '팔', 'barbell'],
-  ['db-curl', '덤벨컬', '팔', 'dumbbell'],
-  ['hammer-curl', '해머컬', '팔', 'dumbbell'],
-  ['preacher-curl', '프리처컬', '팔', 'barbell'],
-  ['pushdown', '케이블 푸시다운', '팔', 'cable'],
-  ['cable-oh-ext', '오버헤드 트라이셉스 익스텐션', '팔', 'cable'],
-  ['lying-ext', '라잉 트라이셉스 익스텐션', '팔', 'barbell'],
-  ['dips', '딥스', '팔', 'body'],
+  ['barbell-curl', '바벨컬', '이두', 'barbell'],
+  ['db-curl', '덤벨컬', '이두', 'dumbbell'],
+  ['hammer-curl', '해머컬', '이두', 'dumbbell'],
+  ['preacher-curl', '프리처컬', '이두', 'barbell'],
+  ['pushdown', '케이블 푸시다운', '삼두', 'cable'],
+  ['cable-oh-ext', '오버헤드 트라이셉스 익스텐션', '삼두', 'cable'],
+  ['lying-ext', '라잉 트라이셉스 익스텐션', '삼두', 'barbell'],
+  ['dips', '딥스', '가슴', 'body'], // 딥스는 가슴으로 센다(사용자 요청)
 
   ['hanging-leg-raise', '행잉 레그레이즈', '복근', 'body'],
   ['cable-crunch', '케이블 크런치', '복근', 'cable'],

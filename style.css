@@ -122,6 +122,9 @@ button.block { text-align: left; align-content: start; width: 100%; }
 .feel button { flex: 1; }
 td.ok { color: var(--acc); } td.lo { color: var(--dim); }
 .parts td small { display: block; font-size: 11px; color: var(--dim); }
+.parts .pick { font: inherit; color: var(--dim); text-decoration: underline dotted; text-underline-offset: 4px; }
+.parts .pick[aria-pressed=true] { color: var(--acc); font-weight: 600; text-decoration: none; }
+.chart.bars rect { fill: var(--acc); } .chart.bars rect.cur { opacity: .4; }
 .ib td small { display: block; font-size: 11px; color: var(--dim); }
 .ib .pick { font: inherit; color: var(--ink); }
 .plate-kg { font-size: 22px; min-width: 76px; }

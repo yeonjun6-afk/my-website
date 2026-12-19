@@ -1,5 +1,5 @@
 import { state, save, exById } from './store.js';
-import { addDays, e1rmByDate, parseYmd, byPart, sumMacros, volume, weekStart, weekly, ymd } from './calc.js';
+import { addDays, e1rmByDate, parseYmd, byPart, partWeeks, sumMacros, volume, weekStart, weekly, ymd } from './calc.js';
 import { PARTS } from './exercises.js';
 import { ui, render, esc, num, dateLabel, macroText, setsText, FEEL, openDialog, closeDialog, toast } from './ui.js';
 import { mealsOn } from './food.js';
@@ -95,19 +95,44 @@ function partSets() {
   const partOf = (ex) => exById(ex).part;
   const now = byPart(state.sessions, partOf, from, addDays(from, 6));
   const prev = byPart(state.sessions, partOf, addDays(from, -7), addDays(from, -1));
-  const rows = PARTS.filter((p) => now[p] || prev[p]);
+  // 최근 8주 안에 한 번이라도 한 부위는 표에 남긴다 (이번 주에 안 했어도 눌러서 그래프를 볼 수 있게)
+  const recent = byPart(state.sessions, partOf, addDays(from, -49), addDays(from, 6));
+  const rows = PARTS.filter((p) => recent[p]);
+  if (!rows.includes(ui.part)) ui.part = rows.find((p) => now[p]) ?? rows[0];
   const z = { sets: 0, vol: 0 };
   return `
     <section class="block"><h2>부위별 세트·볼륨</h2>
       <table class="parts"><thead><tr><th>부위</th><th>세트</th><th>볼륨 kg</th><th>지난주 kg</th></tr></thead><tbody>
         ${rows.map((p) => {
           const a = now[p] ?? z, b = prev[p] ?? z;
-          return `<tr><th>${p}</th><td class="${a.sets >= 10 ? 'ok' : 'lo'}">${a.sets}<small>지난 ${b.sets}</small></td>
+          return `<tr><th><button class="pick" data-act="part" data-part="${p}" aria-pressed="${p === ui.part}">${p}</button></th>
+            <td class="${a.sets >= 10 ? 'ok' : 'lo'}">${a.sets}<small>지난 ${b.sets}</small></td>
             <td>${num(a.vol)}</td><td class="lo">${num(b.vol)}</td></tr>`;
-        }).join('') || '<tr><td colspan="4">이번 주와 지난주 운동 기록이 없습니다.</td></tr>'}
+        }).join('') || '<tr><td colspan="4">최근 8주 운동 기록이 없습니다.</td></tr>'}
       </tbody></table>
+      ${rows.length ? partChart(ui.part, partOf) : ''}
       <p class="dim">이번 주 기준이고 워밍업은 뺍니다. 근육을 키우려면 부위당 주 10~20세트가 일반적인 기준이라, 10세트 이상은 청동색으로 표시합니다. 볼륨은 그 부위 안에서도 고른 종목에 따라 달라지니 흐름만 보세요.</p>
     </section>`;
+}
+
+// 고른 부위의 최근 8주 볼륨 막대. 이번 주는 진행 중이라 흐리게.
+function partChart(part, partOf) {
+  const weeks = partWeeks(state.sessions, partOf, part, ymd(), 8);
+  const W = 320, H = 150, T = 18, B = 22, gap = 8;
+  const max = Math.max(...weeks.map((w) => w.vol), 1);
+  const bw = (W - gap * (weeks.length - 1)) / weeks.length;
+  const short = (v) => (v >= 10000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${Math.round(v / 100) / 10}k` : num(v));
+  const bars = weeks.map((w, i) => {
+    const x = i * (bw + gap), h = (w.vol / max) * (H - T - B), y = H - B - h;
+    const last = i === weeks.length - 1;
+    return `<rect class="${last ? 'cur' : ''}" x="${x}" y="${y}" width="${bw}" height="${Math.max(h, w.vol ? 2 : 0)}" rx="4"><title>${w.from.slice(5).replace('-', '/')} 주 ${num(w.vol)}kg, ${w.sets}세트</title></rect>
+      ${w.vol ? `<text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle">${short(w.vol)}</text>` : ''}
+      <text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${last ? '이번 주' : `${Number(w.from.slice(5, 7))}/${Number(w.from.slice(8))}`}</text>`;
+  }).join('');
+  return `
+    <p class="dim"><b>${part}</b> 주간 볼륨 (최근 8주, 아래 날짜는 주 시작 월요일)</p>
+    <svg class="chart bars" viewBox="0 0 ${W} ${H}" role="img" aria-label="${part} 최근 8주 볼륨, 이번 주 ${num(weeks.at(-1).vol)}kg">
+      <line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}"/>${bars}</svg>`;
 }
 
 // ---- 인바디: 자주 재지 않아서 그래프 없이 표로만 본다 ----
@@ -171,6 +196,7 @@ export const actions = {
   },
   select: (el) => { ui.date = el.dataset.date; render(); },
   lift: (el) => { ui.exercise = el.dataset.id; render(); },
+  part: (el) => { ui.part = el.dataset.part; render(); },
   'ib-add': () => inbodyDialog(null),
   'ib-edit': (el) => inbodyDialog(el.dataset.date),
   'ib-del': (el) => {

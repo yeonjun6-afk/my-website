@@ -139,6 +139,16 @@ export function e1rmByDate(sessions, ex) {
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+// 한 부위의 최근 n주 [{from, sets, vol}], 오래된 주부터
+export function partWeeks(sessions, partOf, part, today, n = 8) {
+  const first = weekStart(today);
+  return Array.from({ length: n }, (_, i) => {
+    const from = addDays(first, -7 * (n - 1 - i));
+    const r = byPart(sessions, partOf, from, addDays(from, 6))[part] ?? { sets: 0, vol: 0 };
+    return { from, ...r };
+  });
+}
+
 // 월요일 시작
 export const weekStart = (s) => addDays(s, -((parseYmd(s).getDay() + 6) % 7));
 

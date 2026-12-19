@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, byPart, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
+import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, byPart, partWeeks, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
 
 const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
 const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
@@ -92,6 +92,18 @@ test('부위별 세트 수와 볼륨은 기간 안의 본 세트만 센다', () 
   assert.deepEqual(byPart(ss, (ex) => part[ex], '2026-12-14', '2026-12-20'), {
     하체: { sets: 2, vol: 960 }, 가슴: { sets: 1, vol: 400 }, 등: { sets: 1, vol: 0 },
   });
+});
+test('부위별 주간 흐름은 오래된 주부터, 기록 없는 주는 0', () => {
+  const ss = [
+    { date: '2026-12-15', items: [{ ex: 'bench', sets: [{ kg: 50, reps: 10 }] }] },
+    { date: '2026-12-02', items: [{ ex: 'bench', sets: [{ kg: 50, reps: 8 }, { kg: 50, reps: 8 }] }] },
+  ];
+  const weeks = partWeeks(ss, () => '가슴', '가슴', '2026-12-19', 3);
+  assert.deepEqual(weeks, [
+    { from: '2026-11-30', sets: 2, vol: 800 },
+    { from: '2026-12-07', sets: 0, vol: 0 },
+    { from: '2026-12-14', sets: 1, vol: 500 },
+  ]);
 });
 test('종목 기록 목록은 최근 것부터, 메모와 체감을 함께', () => {
   const ss = [
