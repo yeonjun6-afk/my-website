@@ -31,6 +31,8 @@
 ## 명령
 - 실행: `npm start` → http://localhost:3000
 - 테스트: `npm test` (수정 후 항상 실행)
+- 배포: 수정하고 테스트가 통과하면 바로 `git add -A`, `git commit`, `git push` 한다(사용자 요청: 손으로 업로드하지 않음). 저장소 `yeonjun6-afk/my-website`, GitHub Pages가 1~2분 뒤 https://yeonjun6-afk.github.io/my-website/ 에 반영한다. 커밋 메시지는 한국어로 쓴다.
+- 이 PC는 git/gh를 winget으로 설치했다. 셸 PATH에 없으면 `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`를 쓴다.
 
 ## 다음 후보 (사용자가 요청할 때만 진행)
 1. 체중 기록과 그래프
