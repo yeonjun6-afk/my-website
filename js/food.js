@@ -59,7 +59,7 @@ function aiCard() {
   if (!getKey()) return `
     <section class="block">
       <p class="kicker">AI Calories</p>
-      <p class="dim">먹은 음식을 사진이나 글로 알려주면 칼로리와 탄단지를 계산해 바로 기록합니다. 사용하려면 설정에서 Gemini API 키(무료)를 넣어 주세요.</p>
+      <p class="dim">먹은 음식을 사진이나 글로 알려주면 칼로리와 탄단지를 계산해 바로 기록합니다. 사용하려면 설정에서 Claude API 키를 넣어 주세요.</p>
       <button class="btn main" data-act="settings">설정 열기</button>
     </section>`;
   return `

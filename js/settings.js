@@ -19,9 +19,9 @@ function settingsDialog() {
       <p class="dim">휴식 시간은 종목마다 다릅니다. 운동 탭 → 종목 관리에서 종목별로 바꿀 수 있습니다.</p>
 
       <h2>AI 칼로리 계산</h2>
-      <p class="dim">Google Gemini API 키(무료)를 넣으면 식단 탭에서 사진이나 글로 칼로리를 계산합니다. 키는 aistudio.google.com에서 받습니다. 이 휴대폰에만 저장되고 백업 파일에도 들어가지 않습니다.</p>
-      <label>Gemini API 키 ${key ? `<span class="dim">(저장됨: …${key.slice(-4)}. 바꿀 때만 입력)</span>` : ''}
-        <input name="apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza로 시작"></label>
+      <p class="dim">Claude API 키를 넣으면 식단 탭에서 사진이나 글로 칼로리를 계산합니다. 키는 platform.claude.com의 API Keys에서 만듭니다. 이 휴대폰에만 저장되고 백업 파일에도 들어가지 않습니다.</p>
+      <label>Claude API 키 ${key ? `<span class="dim">(저장됨: …${key.slice(-4)}. 바꿀 때만 입력)</span>` : ''}
+        <input name="apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-로 시작"></label>
       ${key ? '<button type="button" class="btn ghost" data-act="key-del">저장된 키 지우기</button>' : ''}
 
       <button class="btn main">저장</button>
