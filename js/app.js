@@ -1,5 +1,5 @@
 import { state } from './store.js';
-import { daysBetween, parseYmd, volume, weekStart, ymd } from './calc.js';
+import { addDays, daysBetween, parseYmd, volume, weekStart, ymd } from './calc.js';
 import { ui, setRender, render, esc, num, closeDialog } from './ui.js';
 import * as food from './food.js';
 import * as workout from './workout.js';
@@ -7,35 +7,46 @@ import * as history from './history.js';
 import * as settings from './settings.js';
 import * as weight from './weight.js';
 
-const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-// 오늘 화면: 운동, 체중, 식단 세 칸만 둔다
-function today() {
-  const d = ymd();
+// 오늘 화면의 운동 칸: 오늘 한 운동 또는 지난 운동, 이번 주 7칸 막대
+function training(d) {
   const done = state.sessions.filter((s) => s.date === d);
   const last = state.sessions.filter((s) => s.date < d).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
-  const week = state.sessions.filter((s) => s.date >= weekStart(d) && s.date <= d).length;
+  const ws = weekStart(d);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+  const trained = new Set(state.sessions.map((s) => s.date));
+  const week = state.sessions.filter((s) => s.date >= ws && s.date <= d).length;
   const ago = last && daysBetween(last.date, d);
-  const meta = [
-    last && `지난 운동 ${ago === 1 ? '어제' : `${ago}일 전`} · ${esc(last.name)}`,
-    `이번 주 ${week}회`,
-  ].filter(Boolean).join(' · ');
+  const [big, sub] = done.length
+    ? ['TODAY', `${done.map((s) => esc(s.name)).join(', ')} · 볼륨 ${num(done.reduce((a, s) => a + volume(s), 0))}kg`]
+    : last
+      ? [`${ago}<small>${ago === 1 ? 'day ago' : 'days ago'}</small>`, `${esc(last.name)} · 이번 주 ${week}회`]
+      : ['—', '첫 운동을 시작하세요'];
   return `
-    <header class="hero">
-      <div><p class="kicker">${DAYS[parseYmd(d).getDay()]} · Today</p>
-        <h1 class="date">${Number(d.slice(5, 7))}.${d.slice(8)}</h1></div>
-      <button class="x text" data-act="settings">설정</button>
-    </header>
     <section class="block">
       <p class="kicker">Training</p>
-      ${done.map((s) => `<p><b>${esc(s.name)}</b> <span class="dim">${s.items.length}종목 · 볼륨 ${num(volume(s))}kg</span></p>`).join('')}
-      ${state.draft
-        ? `<button class="btn main hero" data-act="tab" data-tab="workout">이어서 하기 <small>${state.draft.items.length}종목 진행 중</small></button>`
-        : `<button class="btn main hero" data-act="start">${done.length ? '한 번 더 시작' : '운동 시작'}</button>`}
-      <p class="dim">${meta}</p>
-    </section>
+      <span class="n">${big}</span>
+      <span class="dim">${sub}</span>
+      <span class="wk7">${days.map((x) => `<i class="${trained.has(x) ? 'on' : ''} ${x === d ? 'now' : ''}"></i>`).join('')}</span>
+    </section>`;
+}
+
+// 오늘 화면: 체중, 식단·운동 두 칸, 운동 시작
+function today() {
+  const d = ymd();
+  const date = parseYmd(d);
+  return `
+    <header class="hero">
+      <div><p class="kicker">${DAYS[date.getDay()]}</p><h1>${MONTHS[date.getMonth()]} ${date.getDate()}</h1></div>
+      <button class="x text" data-act="settings">Settings</button>
+    </header>
     ${weight.card(d)}
-    ${food.fuel(d)}`;
+    <div class="two">${food.fuel(d)}${training(d)}</div>
+    ${state.draft
+      ? `<button class="btn main hero" data-act="tab" data-tab="workout">Continue <small>${state.draft.items.length}종목 진행 중</small></button>`
+      : '<button class="btn main hero" data-act="start">Workout</button>'}`;
 }
 
 const views = { today, workout: workout.view, food: food.view, history: history.view };

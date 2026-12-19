@@ -1,13 +1,16 @@
-// 사진이나 글로 받은 식사를 Claude API로 분석해 음식별 영양값을 돌려준다.
+// 사진이나 글로 받은 식사를 Google Gemini API(무료 사용량)로 분석해 음식별 영양값을 돌려준다.
 // 서버가 없는 앱이라 휴대폰 브라우저에서 사용자 본인의 API 키로 직접 호출한다.
-// (빌드 도구 없이 유지하는 원칙 때문에 SDK 대신 fetch를 쓴다)
 // API 키는 백업 파일에 들어가지 않도록 기록 데이터와 따로 저장한다.
+// 사용자가 돈이 드는 서비스는 원하지 않아서 무료 사용량이 있는 Gemini를 쓴다.
 
-const KEY_STORE = 'health-log-apikey';
+const KEY_STORE = 'health-log-gemini-key';
+localStorage.removeItem('health-log-apikey'); // 예전 Claude 키 칸은 더 쓰지 않는다
 export const getKey = () => localStorage.getItem(KEY_STORE) || '';
 export const setKey = (k) => (k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE));
 
-const MODEL = 'claude-opus-5-5';
+// 일반 모델의 하루 무료 횟수가 적어서, 다 쓰면 가벼운 모델로 넘어간다.
+// '-latest' 이름은 구글이 최신 모델로 알아서 바꿔준다.
+const MODELS = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
 
 const SYSTEM = `너는 한국인 사용자의 식단 기록을 돕는 영양 분석가다.
 사용자가 먹은 음식을 사진 또는 글로 알려주면, 음식별로 먹은 양(g)과 칼로리, 탄수화물, 단백질, 지방(g)을 추정한다.
@@ -22,32 +25,26 @@ const SYSTEM = `너는 한국인 사용자의 식단 기록을 돕는 영양 분
 - 음식이 아닌 것만 있거나 알아볼 수 없으면 items를 빈 배열로 두고 note에 이유를 쓴다.
 - note에는 추정에 쓴 중요한 가정만 한 문장으로 쓴다(예: "밥 한 공기를 210g으로 봤습니다.").`;
 
+const NUM = { type: 'NUMBER' };
 const SCHEMA = {
-  type: 'object',
+  type: 'OBJECT',
   properties: {
     items: {
-      type: 'array',
+      type: 'ARRAY',
       items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          g: { type: 'number' },
-          kcal: { type: 'number' },
-          c: { type: 'number' },
-          p: { type: 'number' },
-          f: { type: 'number' },
-        },
+        type: 'OBJECT',
+        properties: { name: { type: 'STRING' }, g: NUM, kcal: NUM, c: NUM, p: NUM, f: NUM },
         required: ['name', 'g', 'kcal', 'c', 'p', 'f'],
-        additionalProperties: false,
+        propertyOrdering: ['name', 'g', 'kcal', 'c', 'p', 'f'],
       },
     },
-    note: { type: 'string' },
+    note: { type: 'STRING' },
   },
   required: ['items', 'note'],
-  additionalProperties: false,
+  propertyOrdering: ['items', 'note'],
 };
 
-// 휴대폰 사진은 크므로 긴 변 1280px JPEG로 줄여 보낸다 (요금과 전송 시간 절약)
+// 휴대폰 사진은 크므로 긴 변 1280px JPEG로 줄여 보낸다 (전송 시간 절약)
 export async function shrinkPhoto(file) {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
@@ -61,50 +58,50 @@ export async function shrinkPhoto(file) {
 
 const r1 = (n) => Math.round(Math.max(0, Number(n) || 0) * 10) / 10;
 
-// text: 사용자가 쓴 글, photo: shrinkPhoto 결과(dataURL) → { items, note }
-export async function analyzeMeal({ text, photo }) {
-  const key = getKey();
-  if (!key) throw new Error('설정에서 Claude API 키를 먼저 넣어 주세요.');
-  const content = [];
-  if (photo) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo.split(',')[1] } });
-  content.push({ type: 'text', text: text ? `먹은 것: ${text}` : '사진 속 음식을 분석해 주세요.' });
-
-  let res;
+async function call(model, key, body) {
   try {
-    res = await fetch('https://api.anthropic.com/v1/messages', {
+    return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2026-10-21',
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
-        'anthropic-dangerous-direct-browser-access': 'true',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 16000,
-        system: SYSTEM,
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-        fallbacks: 'default', // 안전 판단으로 거절되면 서버가 다른 모델로 다시 시도한다
-        messages: [{ role: 'user', content }],
-      }),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
     });
   } catch {
     throw new Error('인터넷에 연결되지 않았습니다. 연결을 확인하고 다시 시도하세요.');
   }
+}
 
-  const data = await res.json().catch(() => null);
+// text: 사용자가 쓴 글, photo: shrinkPhoto 결과(dataURL) → { items, note }
+export async function analyzeMeal({ text, photo }) {
+  const key = getKey();
+  if (!key) throw new Error('설정에서 Gemini API 키를 먼저 넣어 주세요.');
+  const parts = [];
+  if (photo) parts.push({ inlineData: { mimeType: 'image/jpeg', data: photo.split(',')[1] } });
+  parts.push({ text: text ? `먹은 것: ${text}` : '사진 속 음식을 분석해 주세요.' });
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA },
+  };
+
+  let res, data;
+  for (const model of MODELS) {
+    res = await call(model, key, body);
+    data = await res.json().catch(() => null);
+    if (res.status !== 429 && res.status !== 404) break; // 횟수 초과·모델 없음일 때만 다음 모델로
+  }
   if (!res.ok) {
     const msg = data?.error?.message ?? '';
-    if (res.status === 401) throw new Error('API 키가 올바르지 않습니다. 설정에서 키를 확인하세요.');
-    if (res.status === 429) throw new Error('요청이 너무 많습니다. 잠시 뒤 다시 시도하세요.');
-    if (res.status === 529 || res.status >= 500) throw new Error('Claude 서버가 바쁩니다. 잠시 뒤 다시 시도하세요.');
-    if (/credit/i.test(msg)) throw new Error('API 잔액이 부족합니다. Claude Console에서 크레딧을 충전하세요.');
+    if (/API key|API_KEY/i.test(msg) || res.status === 401 || res.status === 403)
+      throw new Error('API 키가 올바르지 않습니다. 설정에서 키를 확인하세요.');
+    if (res.status === 429) throw new Error('오늘 무료 사용량을 다 썼습니다. 내일 다시 쓰거나 글로 직접 고쳐 주세요.');
+    if (res.status >= 500) throw new Error('Gemini 서버가 바쁩니다. 잠시 뒤 다시 시도하세요.');
     throw new Error(`분석하지 못했습니다 (${res.status}) ${msg}`);
   }
-  if (data.stop_reason === 'refusal') throw new Error('이 요청은 분석할 수 없습니다. 다른 사진이나 글로 시도하세요.');
 
-  const json = (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const cand = data?.candidates?.[0];
+  if (!cand || data.promptFeedback?.blockReason || /SAFETY|PROHIBITED|BLOCK/.test(cand.finishReason ?? ''))
+    throw new Error('이 요청은 분석할 수 없습니다. 다른 사진이나 글로 시도하세요.');
+  const json = (cand.content?.parts ?? []).filter((p) => p.text && !p.thought).map((p) => p.text).join('');
   let out;
   try { out = JSON.parse(json); } catch { throw new Error('분석 결과를 읽지 못했습니다. 다시 시도하세요.'); }
   const items = (out.items ?? [])

@@ -20,7 +20,7 @@ export function view() {
   const d = state.draft;
   if (!d) return `
     <header><p class="kicker">Workout</p><h1>운동</h1></header>
-    <button class="btn main hero" data-act="start">운동 시작</button>
+    <button class="btn main hero" data-act="start">Start</button>
     <p class="dim">시작한 뒤 종목을 하나씩 추가합니다. 지난번 무게와 횟수가 자동으로 채워집니다.</p>
     <button class="btn ghost" data-act="ex-manage">종목 관리</button>`;
 
@@ -47,7 +47,7 @@ export function view() {
         <div class="head"><div><h2>${esc(exById(it.ex).name)}${pr ? ' <span class="badge">기록 경신</span>' : ''}</h2>
           <p class="dim">${esc(k.hint)} · 휴식 ${mmss(restOf(exById(it.ex)))}</p>
           <p class="dim">${last ? `지난번 ${md(last.date)}: ${last.sets.map((x) => `${num(x.kg)}×${num(x.reps)}`).join(', ')}` : '처음 하는 종목'}</p></div>
-          <button class="x text" data-act="item-del" data-i="${i}">빼기</button></div>
+          <button class="x text" data-act="item-del" data-i="${i}" aria-label="종목 빼기">Remove</button></div>
         ${it.sets.map((s, j) => {
           const p = last?.sets[j];
           const kgUp = !!p && (lower ? s.kg < p.kg : s.kg > p.kg);

@@ -24,28 +24,25 @@ export function summary(date) {
 }
 
 // 오늘 화면용: 증량에 중요한 칼로리와 단백질을 '남은 양'으로 크게 보여준다
+// 누르면 식단 탭으로 간다
 export function fuel(date) {
   const t = sumMacros(mealsOn(date));
   const g = state.goals;
-  const big = (key, unit, label) => {
-    const name = [unit, label].filter(Boolean).join(' ');
-    if (!g[key]) return `<div class="fuel-n"><strong>${num(t[key])}</strong><small>${name} 섭취</small></div>`;
-    const left = g[key] - t[key];
-    return `
-      <div class="fuel-n ${left < 0 ? 'over' : ''}">
-        <strong>${num(Math.abs(left))}</strong><small>${name} ${left < 0 ? '초과' : '남음'}</small>
-        <i style="--v:${Math.min(100, (t[key] / g[key]) * 100)}%"></i>
-        <span class="dim">${num(t[key])} / ${num(g[key])}</span>
-      </div>`;
-  };
+  const left = (key) => g[key] - t[key];
+  const kcal = g.kcal
+    ? `<span class="n ${left('kcal') < 0 ? 'over' : ''}">${num(Math.abs(left('kcal')))}</span>`
+    : `<span class="n">${num(t.kcal)}</span>`;
+  const kcalWord = !g.kcal ? 'kcal 섭취' : left('kcal') < 0 ? 'kcal 초과' : 'kcal 남음';
+  const p = g.p
+    ? `단백질 <b class="${left('p') < 0 ? 'up' : ''}">${num(Math.abs(left('p')))}g</b> ${left('p') < 0 ? '초과' : '남음'}`
+    : `단백질 <b>${num(t.p)}g</b>`;
   return `
-    <section class="block">
-      <p class="kicker">Fuel</p>
-      <div class="fuel">${big('kcal', 'kcal', '')}${big('p', 'g', '단백질')}</div>
-      <p class="mt">${macroText(t)}</p>
-      ${!g.kcal && !g.p ? '<p class="dim">설정에서 하루 목표를 정하면 남은 양이 보입니다.</p>' : ''}
-      <button class="btn" data-act="tab" data-tab="food">식단 기록</button>
-    </section>`;
+    <button class="block" data-act="tab" data-tab="food">
+      <span class="kicker">${g.kcal ? 'Fuel left' : 'Fuel'}</span>
+      ${kcal}
+      <span class="dim">${kcalWord} · ${p}</span>
+      ${g.kcal ? `<span class="bar" style="--v:${Math.min(100, (t.kcal / g.kcal) * 100)}%"></span>` : ''}
+    </button>`;
 }
 
 // ---- AI 칼로리 계산: 입력 중인 내용은 화면을 다시 그려도 남도록 여기에 둔다 ----
@@ -61,13 +58,13 @@ function aiCard() {
   const slot = ai.slot ?? (ui.date === ymd() ? guessSlot() : '점심');
   if (!getKey()) return `
     <section class="block">
-      <p class="kicker">AI 칼로리 계산</p>
-      <p class="dim">먹은 음식을 사진이나 글로 알려주면 칼로리와 탄단지를 계산해 바로 기록합니다. 사용하려면 설정에서 Claude API 키를 넣어 주세요.</p>
+      <p class="kicker">AI Calories</p>
+      <p class="dim">먹은 음식을 사진이나 글로 알려주면 칼로리와 탄단지를 계산해 바로 기록합니다. 사용하려면 설정에서 Gemini API 키(무료)를 넣어 주세요.</p>
       <button class="btn main" data-act="settings">설정 열기</button>
     </section>`;
   return `
     <section class="block">
-      <p class="kicker">AI 칼로리 계산</p>
+      <p class="kicker">AI Calories</p>
       <div class="chips">${SLOTS.map((s) => `<button data-act="ai-slot" data-slot="${s}" aria-pressed="${s === slot}">${s}</button>`).join('')}</div>
       <textarea id="aitext" rows="3" maxlength="500" placeholder="예: 현미밥 한 공기, 닭가슴살 150g, 계란 2개" aria-label="먹은 음식">${esc(ai.text)}</textarea>
       ${ai.photo ? `<div class="photo"><img src="${ai.photo}" alt="올린 음식 사진"><button class="x" data-act="ai-photo-del" aria-label="사진 빼기">×</button></div>` : ''}
