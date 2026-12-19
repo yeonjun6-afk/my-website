@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, setsByPart, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
+import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, byPart, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
 
 const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
 const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
@@ -79,13 +79,19 @@ test('원판 계산: 한쪽에 끼울 원판', () => {
   assert.deepEqual(platesPerSide(61, 20), { plates: [20], rest: 1 });
   assert.deepEqual(platesPerSide(70, 0), { plates: [20, 15], rest: 0 });
 });
-test('부위별 세트 수는 기간 안의 본 세트만 센다', () => {
+test('부위별 세트 수와 볼륨은 기간 안의 본 세트만 센다', () => {
   const ss = [
-    { date: '2026-12-15', items: [{ ex: 'squat', sets: [{ kg: 20, reps: 10, w: true }, { kg: 60, reps: 8 }, { kg: 60, reps: 8 }] }, { ex: 'bench', sets: [{ kg: 50, reps: 8 }] }] },
+    { date: '2026-12-15', items: [
+      { ex: 'squat', sets: [{ kg: 20, reps: 10, w: true }, { kg: 60, reps: 8 }, { kg: 60, reps: 8 }] },
+      { ex: 'bench', sets: [{ kg: 50, reps: 8 }] },
+      { ex: 'assist-pullup', assist: true, sets: [{ kg: 30, reps: 8 }] },
+    ] },
     { date: '2026-12-08', items: [{ ex: 'squat', sets: [{ kg: 60, reps: 8 }] }] },
   ];
-  const part = { squat: '하체', bench: '가슴' };
-  assert.deepEqual(setsByPart(ss, (ex) => part[ex], '2026-12-14', '2026-12-20'), { 하체: 2, 가슴: 1 });
+  const part = { squat: '하체', bench: '가슴', 'assist-pullup': '등' };
+  assert.deepEqual(byPart(ss, (ex) => part[ex], '2026-12-14', '2026-12-20'), {
+    하체: { sets: 2, vol: 960 }, 가슴: { sets: 1, vol: 400 }, 등: { sets: 1, vol: 0 },
+  });
 });
 test('종목 기록 목록은 최근 것부터, 메모와 체감을 함께', () => {
   const ss = [

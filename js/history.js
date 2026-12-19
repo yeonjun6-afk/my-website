@@ -1,5 +1,5 @@
 import { state, save, exById } from './store.js';
-import { addDays, e1rmByDate, parseYmd, setsByPart, sumMacros, volume, weekStart, weekly, ymd } from './calc.js';
+import { addDays, e1rmByDate, parseYmd, byPart, sumMacros, volume, weekStart, weekly, ymd } from './calc.js';
 import { PARTS } from './exercises.js';
 import { ui, render, esc, num, dateLabel, macroText, setsText, FEEL, openDialog, closeDialog, toast } from './ui.js';
 import { mealsOn } from './food.js';
@@ -89,21 +89,24 @@ function link() {
     </section>`;
 }
 
-// 부위별 주간 세트 수. 근육 성장에는 부위당 주 10~20세트가 흔히 쓰는 기준이다.
+// 부위별 주간 세트 수와 볼륨. 근육 성장에는 부위당 주 10~20세트가 흔히 쓰는 기준이다.
 function partSets() {
   const from = weekStart(ymd());
   const partOf = (ex) => exById(ex).part;
-  const now = setsByPart(state.sessions, partOf, from, addDays(from, 6));
-  const prev = setsByPart(state.sessions, partOf, addDays(from, -7), addDays(from, -1));
+  const now = byPart(state.sessions, partOf, from, addDays(from, 6));
+  const prev = byPart(state.sessions, partOf, addDays(from, -7), addDays(from, -1));
   const rows = PARTS.filter((p) => now[p] || prev[p]);
-  const cls = (n) => (n >= 10 ? 'ok' : 'lo');
+  const z = { sets: 0, vol: 0 };
   return `
-    <section class="block"><h2>부위별 세트 수</h2>
-      <table><thead><tr><th>부위</th><th>이번 주</th><th>지난주</th></tr></thead><tbody>
-        ${rows.map((p) => `<tr><th>${p}</th><td class="${cls(now[p] ?? 0)}">${now[p] ?? 0}</td><td>${prev[p] ?? 0}</td></tr>`).join('')
-          || '<tr><td colspan="3">이번 주와 지난주 운동 기록이 없습니다.</td></tr>'}
+    <section class="block"><h2>부위별 세트·볼륨</h2>
+      <table class="parts"><thead><tr><th>부위</th><th>세트</th><th>볼륨 kg</th><th>지난주 kg</th></tr></thead><tbody>
+        ${rows.map((p) => {
+          const a = now[p] ?? z, b = prev[p] ?? z;
+          return `<tr><th>${p}</th><td class="${a.sets >= 10 ? 'ok' : 'lo'}">${a.sets}<small>지난 ${b.sets}</small></td>
+            <td>${num(a.vol)}</td><td class="lo">${num(b.vol)}</td></tr>`;
+        }).join('') || '<tr><td colspan="4">이번 주와 지난주 운동 기록이 없습니다.</td></tr>'}
       </tbody></table>
-      <p class="dim">워밍업은 빼고 셉니다. 근육을 키우려면 부위당 주 10~20세트가 일반적인 기준입니다. 이번 주 10세트 이상은 청동색으로 표시됩니다.</p>
+      <p class="dim">이번 주 기준이고 워밍업은 뺍니다. 근육을 키우려면 부위당 주 10~20세트가 일반적인 기준이라, 10세트 이상은 청동색으로 표시합니다. 볼륨은 그 부위 안에서도 고른 종목에 따라 달라지니 흐름만 보세요.</p>
     </section>`;
 }
 

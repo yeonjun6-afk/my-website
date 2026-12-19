@@ -80,14 +80,17 @@ export function platesPerSide(total, bar = 20, plates = [20, 15, 10, 5, 2.5, 1.2
   return { plates: out, rest: Math.round(side * 2 * 100) / 100 }; // rest: 원판으로 맞출 수 없는 무게(양쪽 합계)
 }
 
-// 기간 [from, to] 동안 부위별 본 세트 수. partOf(ex) → 부위 이름
-export function setsByPart(sessions, partOf, from, to) {
+// 기간 [from, to] 동안 부위별 {sets: 본 세트 수, vol: 볼륨 kg}. partOf(ex) → 부위 이름
+// 볼륨은 세션 볼륨과 같은 기준(워밍업·보조 머신 제외)
+export function byPart(sessions, partOf, from, to) {
   const out = {};
   for (const s of sessions)
     if (s.date >= from && s.date <= to)
       for (const i of s.items) {
-        const p = partOf(i.ex);
-        out[p] = (out[p] ?? 0) + workSets(i.sets).length;
+        const p = (out[partOf(i.ex)] ??= { sets: 0, vol: 0 });
+        const ws = workSets(i.sets);
+        p.sets += ws.length;
+        if (!i.assist) p.vol += ws.reduce((a, x) => a + x.kg * x.reps, 0);
       }
   return out;
 }

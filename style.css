@@ -121,6 +121,7 @@ button.block { text-align: left; align-content: start; width: 100%; }
 .tools { display: flex; gap: 4px; margin: -8px 0 -4px -10px; }
 .feel button { flex: 1; }
 td.ok { color: var(--acc); } td.lo { color: var(--dim); }
+.parts td small { display: block; font-size: 11px; color: var(--dim); }
 .ib td small { display: block; font-size: 11px; color: var(--dim); }
 .ib .pick { font: inherit; color: var(--ink); }
 .plate-kg { font-size: 22px; min-width: 76px; }
