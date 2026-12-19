@@ -55,8 +55,8 @@ export function beats(cur, prev, lower = false) {
   return cur.reps > prev.reps;
 }
 
-// 추정 1RM (Epley). 무게와 횟수가 달라도 비교할 수 있게 한다.
-export const e1rm = (kg, reps) => (reps > 0 ? kg * (1 + reps / 30) : 0);
+// 추정 1RM (Epley). 무게와 횟수가 달라도 비교할 수 있게 한다. 1회는 든 무게 그대로.
+export const e1rm = (kg, reps) => (reps > 1 ? kg * (1 + reps / 30) : reps === 1 ? kg : 0);
 
 // 종목 단위로 지난번보다 나아졌는지: 가장 좋은 세트끼리 비교한다
 export function improved(curSets, prevSets, lower = false) {
@@ -76,15 +76,17 @@ export function improved(curSets, prevSets, lower = false) {
 export const volume = (session) =>
   session.items.reduce((a, i) => (i.assist ? a : a + i.sets.reduce((b, s) => b + s.kg * s.reps, 0)), 0);
 
-// [{date, kg}] 날짜별 최고 중량. lower면 가장 낮은 무게(보조 머신)
-export function maxByDate(sessions, ex, lower = false) {
-  const pick = lower ? Math.min : Math.max;
+// [{date, rm, kg, reps}] 날짜별 추정 1RM. 그날 1RM이 가장 높게 나온 세트를 함께 돌려준다.
+export function e1rmByDate(sessions, ex) {
   const map = new Map();
   for (const s of sessions)
     for (const i of s.items)
       if (i.ex === ex)
-        for (const x of i.sets) map.set(s.date, map.has(s.date) ? pick(map.get(s.date), x.kg) : x.kg);
-  return [...map].sort((a, b) => a[0].localeCompare(b[0])).map(([date, kg]) => ({ date, kg }));
+        for (const x of i.sets) {
+          const rm = round1(e1rm(x.kg, x.reps));
+          if (rm > 0 && rm > (map.get(s.date)?.rm ?? 0)) map.set(s.date, { date: s.date, rm, kg: x.kg, reps: x.reps });
+        }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // 월요일 시작

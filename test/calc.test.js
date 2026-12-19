@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, avgWeight, beats, daysBetween, improved, kcalFrom, lastEntry, lastSets, maxByDate, scaleFood, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
+import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, improved, kcalFrom, lastEntry, lastSets, scaleFood, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
 
 const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
 const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
@@ -23,13 +23,21 @@ test('가장 최근 날짜의 세트를 불러온다', () => {
   assert.deepEqual(lastSets([ses('2026-12-10', 80), ses('2026-12-01', 60)], 'squat')[0], { kg: 80, reps: 10 });
   assert.equal(lastSets([], 'squat'), null);
 });
-test('볼륨과 최고 중량', () => {
+test('볼륨', () => {
   assert.equal(volume(ses('2026-12-10', 80)), 1500);
-  assert.deepEqual(maxByDate([ses('2026-12-10', 80), ses('2026-12-01', 60)], 'squat'), [{ date: '2026-12-01', kg: 60 }, { date: '2026-12-10', kg: 80 }]);
 });
-test('보조 머신은 볼륨에서 빼고 가장 낮은 보조 무게를 본다', () => {
+test('추정 1RM: 날짜별로 가장 높게 나온 세트', () => {
+  assert.equal(e1rm(100, 1), 100);
+  assert.equal(e1rm(60, 10), 80);
+  assert.equal(e1rm(60, 0), 0);
+  const s = { date: '2026-12-12', items: [{ ex: 'squat', sets: [{ kg: 60, reps: 10 }, { kg: 70, reps: 5 }] }] };
+  assert.deepEqual(e1rmByDate([s, ses('2026-12-01', 60)], 'squat'), [
+    { date: '2026-12-01', rm: 80, kg: 60, reps: 10 },
+    { date: '2026-12-12', rm: 81.7, kg: 70, reps: 5 },
+  ]);
+});
+test('보조 머신은 볼륨에서 뺀다', () => {
   assert.equal(volume(assisted('2026-12-10', 25)), 0);
-  assert.deepEqual(maxByDate([assisted('2026-12-10', 25)], 'assist-pullup', true), [{ date: '2026-12-10', kg: 25 }]);
 });
 test('지난번과 비교해 기록 경신을 판단한다', () => {
   assert.equal(beats({ kg: 62.5, reps: 6 }, { kg: 60, reps: 8 }), true);

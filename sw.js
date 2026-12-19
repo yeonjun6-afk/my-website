@@ -1,6 +1,6 @@
 // 저장해 둔 파일로 바로 열고, 뒤에서 새 버전을 받아 다음 실행 때 적용한다.
 // 파일을 추가하거나 이름을 바꾸면 FILES도 고치고 CACHE 숫자를 올린다.
-const CACHE = 'health-log-6';
+const CACHE = 'health-log-7';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/ai.js', 'js/app.js', 'js/calc.js', 'js/exercises.js', 'js/food.js', 'js/history.js', 'js/settings.js', 'js/store.js', 'js/ui.js', 'js/weight.js', 'js/workout.js',

@@ -1,6 +1,5 @@
 import { state, save, exById } from './store.js';
-import { maxByDate, parseYmd, sumMacros, volume, weekly, ymd } from './calc.js';
-import { PARTS } from './exercises.js';
+import { e1rmByDate, parseYmd, sumMacros, volume, weekly, ymd } from './calc.js';
 import { ui, render, esc, num, dateLabel, macroText } from './ui.js';
 import { mealsOn } from './food.js';
 
@@ -41,19 +40,20 @@ function dayDetail() {
     </section>`;
 }
 
+// 3대 운동만 추정 1RM으로 보여준다 (기록한 무게×횟수로 계산, Epley 공식)
+const BIG3 = ['squat', 'bench', 'deadlift'];
+
 function chart() {
-  const done = new Set(state.sessions.flatMap((s) => s.items.map((i) => i.ex)));
-  const ids = [...done];
-  if (!ids.length) return '<section class="block"><h2>종목별 최고 중량</h2><p class="dim">운동을 한 번 끝내면 여기에 변화가 표시됩니다.</p></section>';
-  if (!ids.includes(ui.exercise)) ui.exercise = ids[0];
-  const lower = exById(ui.exercise).kind === 'assist'; // 보조 머신은 낮을수록 발전
-  const label = lower ? '최저 보조 무게' : '최고 중량';
-  const options = PARTS.map((p) => {
-    const list = state.exercises.filter((e) => e.part === p && done.has(e.id));
-    return list.length ? `<optgroup label="${p}">${list.map((e) =>
-      `<option value="${esc(e.id)}" ${e.id === ui.exercise ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</optgroup>` : '';
-  }).join('');
-  const pts = maxByDate(state.sessions, ui.exercise, lower).slice(-20);
+  if (!BIG3.includes(ui.exercise)) ui.exercise = BIG3.find((id) => e1rmByDate(state.sessions, id).length) ?? BIG3[0];
+  const name = exById(ui.exercise).name;
+  const chips = `<div class="chips">${BIG3.map((id) =>
+    `<button data-act="lift" data-id="${id}" aria-pressed="${id === ui.exercise}">${esc(exById(id).name)}</button>`).join('')}</div>`;
+  const all = e1rmByDate(state.sessions, ui.exercise);
+  const head = '<h2>3대 운동 1RM</h2>';
+  if (!all.length) return `<section class="block">${head}${chips}<p class="dim">${esc(name)} 기록이 생기면 추정 1RM이 표시됩니다.</p></section>`;
+  const best = all.reduce((a, b) => (b.rm > a.rm ? b : a));
+  const pts = all.slice(-20).map((p) => ({ ...p, kg: p.rm }));
+  const last = all.at(-1);
   const W = 320, H = 130, L = 34, R = 12, T = 14, B = 24;
   const kgs = pts.map((p) => p.kg);
   let lo = Math.min(...kgs), hi = Math.max(...kgs);
@@ -63,16 +63,17 @@ function chart() {
   const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const short = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
   return `
-    <section class="block"><h2>종목별 기록 변화</h2>
-      <select id="exercise" aria-label="종목 선택">${options}</select>
-      <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(exById(ui.exercise).name)} ${label}, 최근 ${num(pts.at(-1).kg)}kg">
+    <section class="block">${head}${chips}
+      <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)} 추정 1RM, 최근 ${num(last.rm)}kg">
         ${[lo, hi].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('')}
         <polyline points="${pts.map((p) => `${x(p.date)},${y(p.kg)}`).join(' ')}"/>
         ${pts.map((p) => `<circle cx="${x(p.date)}" cy="${y(p.kg)}" r="4"><title>${short(p.date)} ${num(p.kg)}kg</title></circle>`).join('')}
         <text x="${x(pts[0].date)}" y="${H - 6}" text-anchor="${t0 === t1 ? 'middle' : 'start'}">${short(pts[0].date)}</text>
         ${t0 === t1 ? '' : `<text x="${W - R}" y="${H - 6}" text-anchor="end">${short(pts.at(-1).date)}</text>`}
       </svg>
-      <p>${label} 최근 <b>${num(pts.at(-1).kg)}kg</b> <span class="dim">(최근 ${pts.length}일)</span></p>
+      <p>최근 <b>${num(last.rm)}kg</b> <span class="dim">${short(last.date)} ${num(last.kg)}kg×${num(last.reps)}회</span></p>
+      <p>최고 <b>${num(best.rm)}kg</b> <span class="dim">${short(best.date)} ${num(best.kg)}kg×${num(best.reps)}회</span></p>
+      <p class="dim">추정 1RM = 무게 × (1 + 횟수 ÷ 30). 1회는 든 무게 그대로, 10회 넘는 세트는 덜 정확합니다.</p>
     </section>`;
 }
 
@@ -96,6 +97,7 @@ export const actions = {
     render();
   },
   select: (el) => { ui.date = el.dataset.date; render(); },
+  lift: (el) => { ui.exercise = el.dataset.id; render(); },
   'session-del': (el) => {
     if (!confirm('이 운동 기록을 삭제할까요?')) return;
     state.sessions = state.sessions.filter((s) => s.id !== el.dataset.id);
