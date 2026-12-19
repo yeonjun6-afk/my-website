@@ -69,6 +69,7 @@ document.addEventListener('change', (e) => {
   if (el.dataset.set) workout.setInput(el);
   else if (el.id === 'exercise') { ui.exercise = el.value; render(); }
   else if (el.id === 'import') settings.importFile(el);
+  else if (el.id === 'aiphoto') food.photoInput(el);
 });
 document.addEventListener('submit', (e) => {
   e.preventDefault();

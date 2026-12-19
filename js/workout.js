@@ -1,6 +1,6 @@
 import { state, save, uid, exById } from './store.js';
 import { beats, improved, lastEntry, lastSets, volume, ymd } from './calc.js';
-import { KINDS, PARTS } from './exercises.js';
+import { KINDS, PARTS, defaultRest, mmss, restOf } from './exercises.js';
 import { ui, render, esc, num, openDialog, closeDialog, toast } from './ui.js';
 
 const kindOf = (ex) => KINDS[exById(ex).kind] ?? KINDS.barbell;
@@ -45,7 +45,7 @@ export function view() {
       return `
       <section class="block">
         <div class="head"><div><h2>${esc(exById(it.ex).name)}${pr ? ' <span class="badge">기록 경신</span>' : ''}</h2>
-          <p class="dim">${esc(k.hint)}</p>
+          <p class="dim">${esc(k.hint)} · 휴식 ${mmss(restOf(exById(it.ex)))}</p>
           <p class="dim">${last ? `지난번 ${md(last.date)}: ${last.sets.map((x) => `${num(x.kg)}×${num(x.reps)}`).join(', ')}` : '처음 하는 종목'}</p></div>
           <button class="x text" data-act="item-del" data-i="${i}">빼기</button></div>
         ${it.sets.map((s, j) => {
@@ -117,6 +117,8 @@ function exDialog(e) {
         `<option value="${k}" ${k === kind ? 'selected' : ''}>${v.label}: ${v.hint}</option>`).join('')}</select></label>
       <label>+/− 한 번에 바뀌는 무게 kg (비우면 기구 기본값)
         <input name="step" type="number" inputmode="decimal" step="any" min="0.5" value="${e?.step ?? ''}"></label>
+      <label>세트 사이 휴식 (초). 비우면 기본값${e ? ` ${mmss(defaultRest(e))}` : ''}
+        <input name="rest" type="number" inputmode="numeric" step="15" min="15" value="${e?.rest ?? ''}"></label>
       ${e ? `<label class="checkrow"><input type="checkbox" name="hidden" ${e.hidden ? 'checked' : ''}>추가 목록에서 숨기기</label>` : ''}
       <button class="btn main">저장</button>
     </form>`);
@@ -138,11 +140,12 @@ function paintTimer() {
   document.body.classList.add('resting');
   el.querySelector('output').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
-function startTimer() {
+// sec: 종목별 휴식 시간. state.rest는 타이머 켜기/끄기 (0이면 끔)
+function startTimer(sec) {
   if (!state.rest) return;
   audio ??= window.AudioContext ? new AudioContext() : null; // 소리는 터치한 순간에 준비해야 재생된다
   audio?.resume();
-  endAt = Date.now() + state.rest * 1000;
+  endAt = Date.now() + sec * 1000;
   clearInterval(tick);
   tick = setInterval(paintTimer, 250);
   paintTimer();
@@ -177,10 +180,11 @@ export const actions = {
     save(); render(); // 지난번과 비교한 색을 다시 칠한다
   },
   done: (el) => {
-    const s = state.draft.items[el.dataset.i].sets[el.dataset.j];
+    const it = state.draft.items[el.dataset.i];
+    const s = it.sets[el.dataset.j];
     s.done = !s.done;
     save(); render();
-    if (s.done) startTimer();
+    if (s.done) startTimer(restOf(exById(it.ex)));
   },
   'set-add': (el) => {
     const { sets } = state.draft.items[el.dataset.i];
@@ -270,7 +274,7 @@ export const forms = {
       alert('같은 이름의 종목이 이미 있습니다. 숨긴 종목이라면 종목 관리에서 숨기기를 풀어 주세요.');
       return;
     }
-    const data = { name, part: d.part, kind: d.kind, step: Number(d.step) || undefined, hidden: d.hidden === 'on' };
+    const data = { name, part: d.part, kind: d.kind, step: Number(d.step) || undefined, rest: Number(d.rest) || undefined, hidden: d.hidden === 'on' };
     const old = state.exercises.find((e) => e.id === id);
     if (old) Object.assign(old, data);
     else state.exercises.push({ id: 'c' + uid(), ...data });

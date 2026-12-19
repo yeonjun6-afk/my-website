@@ -1,25 +1,44 @@
 import { state, save, isValid, replaceAll } from './store.js';
 import { ymd } from './calc.js';
+import { getKey, setKey } from './ai.js';
 import { openDialog, closeDialog, render, toast } from './ui.js';
 
 const field = (name, label, value) => `<label>${label}
   <input name="${name}" type="number" inputmode="numeric" min="0" step="any" value="${Number(value) || ''}"></label>`;
 
-export const actions = {
-  settings: () => openDialog(`
+function settingsDialog() {
+  const key = getKey();
+  openDialog(`
     <form data-form="settings">
       <div class="head"><h2>설정</h2><button type="button" class="x" data-act="close" aria-label="닫기">×</button></div>
       <p class="dim">하루 목표. 비워두면 합계만 표시합니다. 증량 기준 추천: 2,800~3,000kcal, 단백질 120~130g</p>
       ${field('kcal', '칼로리 (kcal)', state.goals.kcal)}
       <div class="three">${field('c', '탄수화물 g', state.goals.c)}${field('p', '단백질 g', state.goals.p)}${field('f', '지방 g', state.goals.f)}</div>
       ${field('weight', '목표 체중 (kg). 비워도 됩니다', state.goals.weight)}
-      ${field('rest', '세트 사이 휴식 (초). 비우면 타이머 끔', state.rest)}
+      <label class="checkrow"><input type="checkbox" name="timer" ${state.rest ? 'checked' : ''}>세트를 완료하면 휴식 타이머 시작</label>
+      <p class="dim">휴식 시간은 종목마다 다릅니다. 운동 탭 → 종목 관리에서 종목별로 바꿀 수 있습니다.</p>
+
+      <h2>AI 칼로리 계산</h2>
+      <p class="dim">Claude API 키를 넣으면 식단 탭에서 사진이나 글로 칼로리를 계산합니다. 키는 이 휴대폰에만 저장되고 백업 파일에도 들어가지 않습니다.</p>
+      <label>Claude API 키 ${key ? `<span class="dim">(저장됨: …${key.slice(-4)}. 바꿀 때만 입력)</span>` : ''}
+        <input name="apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-로 시작"></label>
+      ${key ? '<button type="button" class="btn ghost" data-act="key-del">저장된 키 지우기</button>' : ''}
+
       <button class="btn main">저장</button>
       <h2>백업</h2>
       <p class="dim">기록은 이 기기에만 저장됩니다. 휴대폰을 바꾸거나 앱을 지우기 전에 백업하세요.</p>
       <div class="row"><button type="button" class="btn" data-act="export">백업 파일 저장</button>
       <label class="btn">백업 불러오기<input id="import" type="file" accept=".json,application/json" hidden></label></div>
-    </form>`),
+    </form>`);
+}
+
+export const actions = {
+  settings: settingsDialog,
+  'key-del': () => {
+    if (!confirm('저장된 API 키를 지울까요?')) return;
+    setKey('');
+    settingsDialog(); render();
+  },
   export: async () => {
     const file = new File([JSON.stringify(state)], `health-log-${ymd()}.json`, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
@@ -47,7 +66,9 @@ export async function importFile(el) {
 export const forms = {
   settings: (form, d) => {
     for (const k of ['kcal', 'c', 'p', 'f', 'weight']) state.goals[k] = Number(d[k]) || 0;
-    state.rest = Number(d.rest) || 0;
+    state.rest = d.timer === 'on' ? 1 : 0; // 휴식 타이머 켜기/끄기
+    const key = (d.apikey || '').trim();
+    if (key) setKey(key);
     save(); closeDialog(); render(); toast('설정 저장');
   },
 };

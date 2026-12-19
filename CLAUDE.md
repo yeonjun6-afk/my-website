@@ -16,6 +16,8 @@
 - `js/exercises.js` 기본 종목 목록(부위, 기구별 무게 기록 방식). 종목 id는 기록이 연결되는 키라 절대 바꾸지 않는다.
 - `js/store.js` 데이터 구조, 저장(localStorage 키 `health-log`), v1→v2 변환
 - `js/ui.js` 공용 화면 도구. 사용자 입력을 HTML에 넣을 때는 반드시 `esc()`를 쓴다.
+- `js/ai.js` 식단 사진·글을 Claude API로 보내 칼로리 계산. API 키는 따로 `health-log-apikey`에 저장해 백업 파일에 넣지 않는다. 식단은 정해진 음식 목록에서 고르지 않는다(사용자 요청).
+- 종목별 기본 휴식 시간은 `exercises.js`의 `REST_TIERS`(3:00/2:00/1:30/1:00). 사용자가 종목 관리에서 바꾸면 `rest`에 저장.
 - `js/food.js` `js/workout.js` `js/history.js` `js/settings.js` 화면별 기능
 - `js/app.js` 오늘 화면, 탭 전환, 이벤트 연결 (`data-act` → `actions`, `data-form` → `forms`)
 - `sw.js` 오프라인 캐시
@@ -35,8 +37,5 @@
 - 이 PC는 git/gh를 winget으로 설치했다. 셸 PATH에 없으면 `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`를 쓴다.
 
 ## 다음 후보 (사용자가 요청할 때만 진행)
-1. 체중 기록과 그래프
-2. 자주 먹는 조합을 한 끼로 저장
-3. 끝낸 운동 기록 수정
-4. Supabase 로그인과 기기 간 동기화
-5. 식약처 식품영양성분 공공 API 검색
+1. 끝낸 운동 기록 수정
+2. Supabase 로그인과 기기 간 동기화

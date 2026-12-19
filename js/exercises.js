@@ -82,5 +82,25 @@ export const CATALOG = [
   ['cable-crunch', '케이블 크런치', '복근', 'cable'],
 ];
 
+// 세트 사이 기본 휴식(초). 일반적인 기준을 따른다:
+// 무거운 바벨 복합 3분, 그 밖의 복합(여러 관절) 2분, 큰 근육 고립 1분 30초, 작은 근육 고립 1분.
+const REST_TIERS = {
+  180: ['bench', 'incline-bench', 'squat', 'deadlift', 'rdl', 'ohp', 'barbell-row'],
+  120: ['db-bench', 'incline-db-press', 'chest-press', 'plate-chest-press', 'seated-incline-press', 'incline-press-machine',
+    'assist-dips', 'dips', 'pullup', 'assist-pullup', 'lat-pulldown', 'lat-pulldown-mag-narrow', 'lat-pulldown-mag-wide',
+    'plate-pulldown', 'smith-row', 'db-row', 'cable-row-narrow', 'cable-row-mag', 'cable-row-wide', 'plate-row', 'pin-row',
+    'smith-squat', 'hack-squat', 'hack-slide', 'leg-press', 'bulgarian', 'db-shoulder-press', 'shoulder-press', 'plate-shoulder-press'],
+  90: ['pec-deck', 'cable-cross', 'lateral-machine-fly', 'pushup', 'leg-ext', 'leg-curl'],
+  60: ['smith-calf', 'db-lateral', 'lateral-machine', 'rear-delt-machine', 'incline-rear-delt', 'face-pull',
+    'barbell-curl', 'db-curl', 'hammer-curl', 'preacher-curl', 'pushdown', 'cable-oh-ext', 'lying-ext',
+    'hanging-leg-raise', 'cable-crunch'],
+};
+const REST = Object.fromEntries(Object.entries(REST_TIERS).flatMap(([s, ids]) => ids.map((id) => [id, Number(s)])));
+// 직접 등록한 종목은 기구로 짐작한다
+const REST_BY_KIND = { barbell: 150, dumbbell: 90, plate: 120, smith: 120, pin: 90, cable: 90, body: 90, assist: 120 };
+export const defaultRest = (e) => REST[e.id] ?? REST_BY_KIND[e.kind] ?? 90;
+export const restOf = (e) => e.rest || defaultRest(e);
+export const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
 // v1에서 이름이 달랐던 종목 (띄어쓰기는 따로 무시한다)
 export const ALIAS = { 벤치프레스: 'bench', 스쿼트: 'squat', 랫풀다운: 'lat-pulldown' };
