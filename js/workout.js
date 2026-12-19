@@ -1,5 +1,5 @@
 import { state, save, uid, exById } from './store.js';
-import { beats, e1rm, entriesFor, improved, lastEntry, lastSets, matchPrev, platesPerSide, volume, warmupSet, workSets, ymd } from './calc.js';
+import { e1rm, entriesFor, lastEntry, lastSets, matchPrev, platesPerSide, volume, warmupSet, workSets, ymd } from './calc.js';
 import { KINDS, PARTS, defaultRest, mmss, restOf } from './exercises.js';
 import { ui, render, esc, num, openDialog, closeDialog, toast, setsText, FEEL } from './ui.js';
 
@@ -42,13 +42,11 @@ export function view() {
       const k = kindOf(it.ex);
       const lower = exById(it.ex).kind === 'assist';
       const last = lastEntry(state.sessions, it.ex);
-      const doneSets = it.sets.filter((s) => s.done);
-      const pr = improved(doneSets, last?.sets, lower);
       const nWork = workSets(it.sets).length, nWarm = it.sets.length - nWork;
       let no = 0; // 본 세트 번호 (워밍업은 W로 표시)
       return `
       <section class="block">
-        <div class="head"><div><h2>${esc(exById(it.ex).name)}${pr ? ' <span class="badge">기록 경신</span>' : ''}</h2>
+        <div class="head"><div><h2>${esc(exById(it.ex).name)}</h2>
           <p class="dim">${esc(k.hint)} · 휴식 ${mmss(restOf(exById(it.ex)))}</p>
           <p class="dim">${last ? `지난번 ${md(last.date)}: ${setsText(last.sets)}${last.feel ? ` · ${FEEL[last.feel]}` : ''}` : '처음 하는 종목'}</p>
           ${last?.note ? `<p class="dim">지난 메모: <b>${esc(last.note)}</b></p>` : ''}</div>
@@ -63,7 +61,7 @@ export function view() {
           const label = s.w ? 'W' : ++no;
           const name = s.w ? '워밍업 세트' : `${no}세트`;
           return `
-          <div class="set ${s.w ? 'warm' : ''} ${s.done ? 'done' : ''} ${s.done && !s.w && beats(s, p, lower) ? 'pr' : ''}">
+          <div class="set ${s.w ? 'warm' : ''} ${s.done ? 'done' : ''}">
             <button class="check" data-act="done" data-i="${i}" data-j="${j}" aria-pressed="${!!s.done}" aria-label="${name} 완료">${s.done ? '✓' : label}</button>
             ${cell(i, j, s, 'kg', stepOf(it.ex), k.unit, p?.kg, !s.w && kgUp)}${cell(i, j, s, 'reps', 1, '회', p?.reps, !s.w && repsUp)}
           </div>`;
@@ -292,18 +290,13 @@ export const actions = {
     if (!items.length) { toast('완료 표시한 세트가 없습니다'); return; }
     const left = d.items.flatMap((i) => i.sets).filter((s) => !s.done).length;
     if (left && !confirm(`완료하지 않은 ${left}세트는 기록되지 않습니다. 끝낼까요?`)) return;
-    // 저장하기 전에 지난번 기록과 비교한다
-    const prs = items.filter((i) => improved(i.sets, lastSets(state.sessions, i.ex), !!i.assist))
-      .map((i) => exById(i.ex).name);
     const session = { id: d.id, date: d.date, name: partsName(items), items };
     state.sessions.push(session);
     state.draft = null;
     stopTimer();
     ui.tab = 'today';
     save(); render(); scrollTo(0, 0);
-    toast(prs.length
-      ? `운동 저장. 기록 경신 ${prs.length}종목: ${prs.join(', ')}`
-      : `운동 저장. 총 볼륨 ${num(volume(session))}kg`, prs.length ? 4000 : 1800);
+    toast(`운동 저장. 총 볼륨 ${num(volume(session))}kg`, 2500);
   },
   discard: () => {
     if (!confirm('이번 운동을 기록하지 않고 지울까요?')) return;

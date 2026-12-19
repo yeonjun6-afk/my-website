@@ -108,7 +108,6 @@ button.block { text-align: left; align-content: start; width: 100%; }
 .set { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; }
 .check { height: 44px; width: 44px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--steel); font: 600 16px var(--num); color: var(--dim); }
 .done .check { background: var(--ink); box-shadow: none; color: var(--bg); }
-.set.pr .check { background: var(--acc); color: var(--on-acc); }
 .stepper { display: grid; grid-template-columns: 36px 1fr 36px; height: 50px; border-radius: 14px; background: rgb(255 255 255 / .03); box-shadow: inset 0 0 0 1px var(--edge); }
 .stepper button { font-size: 20px; color: var(--dim); }
 .stepper label { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; min-width: 0; }
@@ -125,7 +124,6 @@ td.ok { color: var(--acc); } td.lo { color: var(--dim); }
 .ib td small { display: block; font-size: 11px; color: var(--dim); }
 .ib .pick { font: inherit; color: var(--ink); }
 .plate-kg { font-size: 22px; min-width: 76px; }
-.badge { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 9px; border-radius: 99px; background: var(--acc-soft); color: var(--pr); font: 600 12px var(--sans); }
 
 label { display: grid; gap: 4px; font-size: 14px; color: var(--dim); }
 input, select, textarea { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #0c0f13; color: var(--ink); font-size: 16px; }

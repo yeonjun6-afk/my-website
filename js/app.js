@@ -22,7 +22,8 @@ function training(d) {
   const [big, sub] = done.length
     ? ['TODAY', `${done.map((s) => esc(s.name)).join(', ')} · 볼륨 ${num(done.reduce((a, s) => a + volume(s), 0))}kg`]
     : last
-      ? [`${ago}<small>${ago === 1 ? 'day ago' : 'days ago'}</small>`, `${esc(last.name)} · 이번 주 ${week}회`]
+      ? [`${ago}<small>${ago === 1 ? 'day ago' : 'days ago'}</small>`,
+        `${esc(last.name)} · 볼륨 ${num(state.sessions.filter((s) => s.date === last.date).reduce((a, s) => a + volume(s), 0))}kg · 이번 주 ${week}회`]
       : ['—', '첫 운동을 시작하세요'];
   return `
     <section class="block">
