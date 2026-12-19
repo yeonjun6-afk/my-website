@@ -1,5 +1,5 @@
 import { state, save, exById } from './store.js';
-import { maxByDate, parseYmd, sumMacros, trainVsRest, volume, weekly, ymd } from './calc.js';
+import { maxByDate, parseYmd, sumMacros, volume, weekly, ymd } from './calc.js';
 import { PARTS } from './exercises.js';
 import { ui, render, esc, num, dateLabel, macroText } from './ui.js';
 import { mealsOn } from './food.js';
@@ -78,16 +78,12 @@ function chart() {
 
 function link() {
   const weeks = weekly(state, 8, ymd()).filter((w) => w.avg || w.count);
-  const { train, rest } = trainVsRest(state);
-  const cells = (a) => (a ? `<td>${num(a.kcal)}</td><td>${num(a.c)}</td><td>${num(a.p)}</td><td>${num(a.f)}</td>` : '<td>–</td><td>–</td><td>–</td><td>–</td>');
   return `
-    <section class="block"><h2>식단과 운동 함께 보기</h2>
-      <table><caption>주별 흐름</caption><thead><tr><th>주 시작</th><th>단백질/일</th><th>운동</th><th>볼륨 kg</th></tr></thead><tbody>
+    <section class="block"><h2>주별 흐름</h2>
+      <table><thead><tr><th>주 시작</th><th>단백질/일</th><th>운동</th><th>볼륨 kg</th></tr></thead><tbody>
         ${weeks.map((w) => `<tr><th>${Number(w.from.slice(5, 7))}/${Number(w.from.slice(8))}</th><td>${w.avg ? num(w.avg.p) + 'g' : '–'}</td><td>${w.count}회</td><td>${num(w.volume)}</td></tr>`).join('') || '<tr><td colspan="4">기록이 쌓이면 표시됩니다.</td></tr>'}
       </tbody></table>
-      <table><caption>하루 평균 섭취</caption><thead><tr><th></th><th>kcal</th><th>탄 g</th><th>단 g</th><th>지 g</th></tr></thead><tbody>
-        <tr><th>운동한 날</th>${cells(train)}</tr><tr><th>쉰 날</th>${cells(rest)}</tr></tbody></table>
-      <p class="dim">평균은 식단을 기록한 날만 계산합니다.</p>
+      <p class="dim">단백질은 식단을 기록한 날만 평균 냅니다.</p>
     </section>`;
 }
 

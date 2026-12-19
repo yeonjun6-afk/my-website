@@ -22,6 +22,31 @@ export function summary(date) {
     </section>`;
 }
 
+// 오늘 화면용: 증량에 중요한 칼로리와 단백질을 '남은 양'으로 크게 보여준다
+export function fuel(date) {
+  const t = sumMacros(mealsOn(date));
+  const g = state.goals;
+  const big = (key, unit, label) => {
+    const name = [unit, label].filter(Boolean).join(' ');
+    if (!g[key]) return `<div class="fuel-n"><strong>${num(t[key])}</strong><small>${name} 섭취</small></div>`;
+    const left = g[key] - t[key];
+    return `
+      <div class="fuel-n ${left < 0 ? 'over' : ''}">
+        <strong>${num(Math.abs(left))}</strong><small>${name} ${left < 0 ? '초과' : '남음'}</small>
+        <i style="--v:${Math.min(100, (t[key] / g[key]) * 100)}%"></i>
+        <span class="dim">${num(t[key])} / ${num(g[key])}</span>
+      </div>`;
+  };
+  return `
+    <section class="block">
+      <p class="kicker">Fuel</p>
+      <div class="fuel">${big('kcal', 'kcal', '')}${big('p', 'g', '단백질')}</div>
+      <p class="mt">${macroText(t)}</p>
+      ${!g.kcal && !g.p ? '<p class="dim">설정에서 하루 목표를 정하면 남은 양이 보입니다.</p>' : ''}
+      <button class="btn" data-act="tab" data-tab="food">식단 기록</button>
+    </section>`;
+}
+
 export function view() {
   const meals = mealsOn(ui.date);
   return `

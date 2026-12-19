@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, beats, improved, kcalFrom, lastEntry, lastSets, maxByDate, scaleFood, sumMacros, trainVsRest, volume, weekStart, weekly } from '../js/calc.js';
+import { addDays, avgWeight, beats, daysBetween, improved, kcalFrom, lastEntry, lastSets, maxByDate, scaleFood, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
 
 const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
 const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
@@ -48,6 +48,15 @@ test('주별 평균은 기록한 날만 나눈다', () => {
   const s = { meals: [meal('2026-12-14', 100), meal('2026-12-15', 140)], sessions: [ses('2026-12-14', 80)] };
   const [w] = weekly(s, 1, '2026-12-18');
   assert.deepEqual([w.avg.p, w.count, w.volume], [120, 1, 1500]);
-  const r = trainVsRest(s);
-  assert.deepEqual([r.train.p, r.rest.p], [100, 140]);
+});
+test('체중 7일 평균과 지난주 대비 변화', () => {
+  const ws = [
+    { date: '2026-12-05', kg: 59 }, { date: '2026-12-08', kg: 59.4 },
+    { date: '2026-12-13', kg: 59.6 }, { date: '2026-12-15', kg: 60 }, { date: '2026-12-19', kg: 60.2 },
+  ];
+  assert.equal(avgWeight(ws, '2026-12-19'), 59.9); // 12/13~19: 59.6, 60, 60.2
+  assert.equal(weeklyGain(ws, '2026-12-19'), 0.5); // 59.93 - 59.4 (12/6~12 평균)
+  assert.equal(weeklyGain([{ date: '2026-12-19', kg: 60 }], '2026-12-19'), null);
+  assert.equal(avgWeight([], '2026-12-19'), null);
+  assert.equal(daysBetween('2026-12-16', '2026-12-19'), 3);
 });

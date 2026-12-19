@@ -9,9 +9,10 @@ export const actions = {
   settings: () => openDialog(`
     <form data-form="settings">
       <div class="head"><h2>설정</h2><button type="button" class="x" data-act="close" aria-label="닫기">×</button></div>
-      <p class="dim">하루 목표. 비워두면 합계만 표시합니다.</p>
+      <p class="dim">하루 목표. 비워두면 합계만 표시합니다. 증량 기준 추천: 2,800~3,000kcal, 단백질 120~130g</p>
       ${field('kcal', '칼로리 (kcal)', state.goals.kcal)}
       <div class="three">${field('c', '탄수화물 g', state.goals.c)}${field('p', '단백질 g', state.goals.p)}${field('f', '지방 g', state.goals.f)}</div>
+      ${field('weight', '목표 체중 (kg). 비워도 됩니다', state.goals.weight)}
       ${field('rest', '세트 사이 휴식 (초). 비우면 타이머 끔', state.rest)}
       <button class="btn main">저장</button>
       <h2>백업</h2>
@@ -45,7 +46,7 @@ export async function importFile(el) {
 
 export const forms = {
   settings: (form, d) => {
-    for (const k of ['kcal', 'c', 'p', 'f']) state.goals[k] = Number(d[k]) || 0;
+    for (const k of ['kcal', 'c', 'p', 'f', 'weight']) state.goals[k] = Number(d[k]) || 0;
     state.rest = Number(d.rest) || 0;
     save(); closeDialog(); render(); toast('설정 저장');
   },

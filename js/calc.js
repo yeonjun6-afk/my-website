@@ -120,11 +120,22 @@ export function weekly({ meals, sessions }, n, today) {
   });
 }
 
-// 운동한 날과 쉰 날의 하루 평균 섭취
-export function trainVsRest({ meals, sessions }) {
-  const days = new Set(sessions.map((s) => s.date));
-  return {
-    train: dailyAverage(meals.filter((m) => days.has(m.date))),
-    rest: dailyAverage(meals.filter((m) => !days.has(m.date))),
-  };
+// 체중: date까지 최근 days일 동안 잰 값의 평균. 하루 체중은 물·식사로 출렁여서 평균으로 본다.
+function rawAvg(weights, date, days) {
+  const from = addDays(date, -(days - 1));
+  const w = weights.filter((x) => x.date >= from && x.date <= date);
+  return w.length ? w.reduce((a, x) => a + x.kg, 0) / w.length : null;
 }
+export const avgWeight = (weights, date, days = 7) => {
+  const v = rawAvg(weights, date, days);
+  return v == null ? null : round1(v);
+};
+
+// 지난주 대비 변화: 이번 7일 평균 − 그 전 7일 평균
+export function weeklyGain(weights, date) {
+  const a = rawAvg(weights, date, 7), b = rawAvg(weights, addDays(date, -7), 7);
+  return a == null || b == null ? null : round1(a - b);
+}
+
+// 마지막 날짜 기준 며칠 전인지
+export const daysBetween = (from, to) => Math.round((parseYmd(to) - parseYmd(from)) / 86400000);

@@ -22,8 +22,9 @@ const seedFoods = [
 const catalog = () => CATALOG.map(([id, name, part, kind]) => ({ id, name, part, kind }));
 
 const initial = () => ({
-  v: 2,
-  goals: { kcal: 0, c: 0, p: 0, f: 0 }, // 0이면 목표 없음
+  v: 3,
+  goals: { kcal: 0, c: 0, p: 0, f: 0, weight: 0 }, // 0이면 목표 없음
+  weights: [], // {date, kg} 하루에 하나
   rest: 90,
   foods: seedFoods,
   meals: [], // {id,date,slot,name,g,kcal,c,p,f} 기록 당시 값을 그대로 보관
@@ -34,7 +35,7 @@ const initial = () => ({
 });
 
 export function isValid(d) {
-  return !!d && (d.v === 1 || d.v === 2) && !!d.goals &&
+  return !!d && [1, 2, 3].includes(d.v) && !!d.goals &&
     ['foods', 'meals', 'routines', 'sessions'].every((k) => Array.isArray(d[k])) &&
     (d.v === 1 || Array.isArray(d.exercises));
 }
@@ -61,6 +62,11 @@ function migrate(d) {
     d.routines = d.routines.map((r) => ({ id: r.id, name: r.name, ex: [...new Set(r.exercises.map(idFor))] }));
     d.exercises = exercises;
     d.v = 2;
+  }
+  // v3: 체중 기록 추가
+  if (d.v === 2) {
+    d.weights = [];
+    d.v = 3;
   }
   // 앱 업데이트로 기본 종목이 늘었으면 빠진 것만 더한다
   const have = new Set(d.exercises.map((e) => e.id));
