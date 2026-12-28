@@ -1,10 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, byPart, partWeeks, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
+import { addDays, avgWeight, beats, daysBetween, e1rm, e1rmByDate, entriesFor, foodDay, improved, kcalFrom, lastEntry, lastSets, matchPrev, platesPerSide, scaleFood, byPart, partWeeks, warmupSet, sumMacros, volume, weekStart, weekly, weeklyGain } from '../js/calc.js';
 
 const ses = (date, kg, reps = 10) => ({ date, items: [{ ex: 'squat', sets: [{ kg, reps }, { kg: kg - 10, reps }] }] });
 const assisted = (date, kg) => ({ date, items: [{ ex: 'assist-pullup', assist: true, sets: [{ kg, reps: 8 }, { kg: kg + 5, reps: 8 }] }] });
 const meal = (date, p) => ({ date, kcal: p * 4, c: 0, p, f: 0 });
+
+test('식단의 하루는 새벽 4시에 바뀐다', () => {
+  assert.equal(foodDay(new Date(2026, 11, 29, 1, 30)), '2026-12-28');
+  assert.equal(foodDay(new Date(2026, 11, 29, 3, 59)), '2026-12-28');
+  assert.equal(foodDay(new Date(2026, 11, 29, 4, 0)), '2026-12-29');
+  assert.equal(foodDay(new Date(2027, 0, 1, 0, 10)), '2026-12-31');
+});
 
 test('먹은 양에 맞춰 탄단지를 환산한다', () => {
   assert.deepEqual(scaleFood({ base: 100, kcal: 165, c: 0, p: 31, f: 3.6 }, 150), { kcal: 248, c: 0, p: 46.5, f: 5.4 });

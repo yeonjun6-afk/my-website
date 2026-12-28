@@ -1,7 +1,7 @@
-import { ymd, parseYmd } from './calc.js';
+import { foodDay, ymd, parseYmd } from './calc.js';
 
 // 화면 사이에서 공유하는 임시 상태 (저장하지 않음)
-export const ui = { tab: 'today', date: ymd(), month: ymd().slice(0, 7), exercise: '', part: '' };
+export const ui = { tab: 'today', date: foodDay(), month: ymd().slice(0, 7), exercise: '', part: '' };
 
 let renderFn = () => {};
 export const setRender = (fn) => { renderFn = fn; };

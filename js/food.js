@@ -1,9 +1,8 @@
 import { state, save, uid } from './store.js';
-import { addDays, sumMacros, ymd } from './calc.js';
+import { addDays, foodDay, sumMacros } from './calc.js';
 import { ui, render, esc, num, dateLabel, macroText, openDialog, closeDialog, toast } from './ui.js';
 import { analyzeMeal, getKey, shrinkPhoto } from './ai.js';
 
-const SLOTS = ['아침', '점심', '저녁', '간식'];
 export const mealsOn = (date) => state.meals.filter((m) => m.date === date);
 
 // 하루 합계. 목표가 있으면 달성 막대, 없으면 합계만 보여준다.
@@ -46,16 +45,16 @@ export function fuel(date) {
 }
 
 // ---- AI 칼로리 계산: 입력 중인 내용은 화면을 다시 그려도 남도록 여기에 둔다 ----
-const ai = { slot: null, text: '', photo: '', busy: false, error: '', last: null };
+const ai = { text: '', photo: '', busy: false, error: '', last: null };
 
-// 지금 시각으로 끼니를 짐작한다
-function guessSlot() {
-  const h = new Date().getHours();
-  return h < 11 ? '아침' : h < 16 ? '점심' : h < 21 ? '저녁' : '간식';
+// 기록한 시각 "HH:MM". 지난 날짜에 뒤늦게 적을 때는 언제 먹었는지 모르므로 남기지 않는다.
+function nowAt(date) {
+  if (date !== foodDay()) return {};
+  const d = new Date();
+  return { at: [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, '0')).join(':') };
 }
 
 function aiCard() {
-  const slot = ai.slot ?? (ui.date === ymd() ? guessSlot() : '점심');
   if (!getKey()) return `
     <section class="block">
       <p class="kicker">AI Calories</p>
@@ -65,7 +64,6 @@ function aiCard() {
   return `
     <section class="block">
       <p class="kicker">AI Calories</p>
-      <div class="chips">${SLOTS.map((s) => `<button data-act="ai-slot" data-slot="${s}" aria-pressed="${s === slot}">${s}</button>`).join('')}</div>
       <textarea id="aitext" rows="3" maxlength="500" placeholder="예: 현미밥 한 공기, 닭가슴살 150g, 계란 2개" aria-label="먹은 음식">${esc(ai.text)}</textarea>
       ${ai.photo ? `<div class="photo"><img src="${ai.photo}" alt="올린 음식 사진"><button class="x" data-act="ai-photo-del" aria-label="사진 빼기">×</button></div>` : ''}
       <div class="row">
@@ -79,11 +77,11 @@ function aiCard() {
 
 // 방금 기록한 결과: 확인하고, 틀렸으면 되돌린다
 function lastCard() {
-  const { items, note, slot } = ai.last;
+  const { items, note } = ai.last;
   const t = sumMacros(items);
   return `
     <div class="result">
-      <p><b>${slot}에 ${items.length}개 기록</b> <span class="dim">${num(t.kcal)} kcal</span></p>
+      <p><b>${items.length}개 기록</b> <span class="dim">${num(t.kcal)} kcal</span></p>
       ${items.map((m) => `<p class="dim">${esc(m.name)} ${num(m.g)}g · ${num(m.kcal)} kcal · 단 ${num(m.p)}g</p>`).join('')}
       ${note ? `<p class="dim">${esc(note)}</p>` : ''}
       <button class="btn ghost" data-act="ai-undo">되돌리기</button>
@@ -95,27 +93,28 @@ export function view() {
   return `
     <header class="daynav">
       <button data-act="day" data-n="-1" aria-label="전날">‹</button>
-      <div><p class="kicker">Nutrition</p><h1>${ui.date === ymd() ? '오늘' : dateLabel(ui.date)}</h1></div>
-      <button data-act="day" data-n="1" aria-label="다음 날" ${ui.date >= ymd() ? 'disabled' : ''}>›</button>
+      <div><p class="kicker">Nutrition</p><h1>${ui.date === foodDay() ? '오늘' : dateLabel(ui.date)}</h1></div>
+      <button data-act="day" data-n="1" aria-label="다음 날" ${ui.date >= foodDay() ? 'disabled' : ''}>›</button>
     </header>
     ${summary(ui.date)}
     ${aiCard()}
-    ${SLOTS.map((slot) => {
-      const list = meals.filter((m) => m.slot === slot);
-      const prev = state.meals.some((m) => m.slot === slot && m.date === addDays(ui.date, -1));
-      if (!list.length && !prev) return '';
-      return `
-      <section class="block">
-        <div class="head"><h2>${slot}</h2>${list.length ? `<span>${num(sumMacros(list).kcal)} kcal</span>` : ''}</div>
-        ${list.map((m) => `
-          <div class="line">
-            <button class="pick" data-act="meal-edit" data-id="${esc(m.id)}"><b>${esc(m.name)}</b> <span class="dim">${num(m.g)}g · ${num(m.kcal)} kcal</span>
-              <span class="mt">${macroText(m)}</span></button>
-            <button class="x" data-act="meal-del" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button>
-          </div>`).join('')}
-        ${!list.length && prev ? `<button class="btn ghost" data-act="copy" data-slot="${slot}">전날 ${slot}과 같게</button>` : ''}
-      </section>`;
-    }).join('')}`;
+    ${mealList(meals)}`;
+}
+
+// 끼니를 나누지 않고 하루에 먹은 것을 기록한 순서대로 보여준다(사용자 요청)
+function mealList(meals) {
+  if (!meals.length) return mealsOn(addDays(ui.date, -1)).length
+    ? '<button class="btn ghost" data-act="copy">전날 먹은 것 그대로 추가</button>' : '';
+  return `
+    <section class="block">
+      <div class="head"><h2>먹은 것</h2><span>${meals.length}개</span></div>
+      ${meals.map((m) => `
+        <div class="line">
+          <button class="pick" data-act="meal-edit" data-id="${esc(m.id)}"><b>${esc(m.name)}</b> <span class="dim">${m.at ? `${esc(m.at)} · ` : ''}${num(m.g)}g · ${num(m.kcal)} kcal</span>
+            <span class="mt">${macroText(m)}</span></button>
+          <button class="x" data-act="meal-del" data-id="${esc(m.id)}" aria-label="${esc(m.name)} 삭제">×</button>
+        </div>`).join('')}
+    </section>`;
 }
 
 // 기록한 음식의 양을 고치면 영양값을 같은 비율로 바꾼다
@@ -133,11 +132,10 @@ function mealDialog(m) {
 
 export const actions = {
   day: (el) => { ui.date = addDays(ui.date, Number(el.dataset.n)); ai.last = null; render(); },
-  copy: (el) => {
-    const s = el.dataset.slot;
-    const prev = state.meals.filter((m) => m.slot === s && m.date === addDays(ui.date, -1));
-    state.meals.push(...prev.map((m) => ({ ...m, id: uid(), date: ui.date })));
-    save(); render();
+  copy: () => {
+    const prev = mealsOn(addDays(ui.date, -1));
+    state.meals.push(...prev.map(({ slot, at, ...m }) => ({ ...m, id: uid(), date: ui.date })));
+    save(); render(); toast(`${prev.length}개를 추가했습니다`);
   },
   'meal-del': (el) => {
     const m = state.meals.find((x) => x.id === el.dataset.id);
@@ -149,23 +147,22 @@ export const actions = {
     const m = state.meals.find((x) => x.id === el.dataset.id);
     if (m) mealDialog(m);
   },
-  'ai-slot': (el) => { ai.slot = el.dataset.slot; render(); },
   'ai-photo-del': () => { ai.photo = ''; render(); },
   'ai-run': async () => {
     if (ai.busy) return;
     if (!ai.text.trim() && !ai.photo) { ai.error = '먹은 음식을 적거나 사진을 올려 주세요.'; render(); return; }
-    const slot = ai.slot ?? (ui.date === ymd() ? guessSlot() : '점심');
     const date = ui.date;
+    const at = nowAt(date);
     ai.busy = true; ai.error = ''; ai.last = null; render();
     try {
       const { items, note } = await analyzeMeal({ text: ai.text.trim(), photo: ai.photo });
       if (!items.length) throw new Error(note || '음식을 찾지 못했습니다. 사진이나 글을 바꿔 다시 시도하세요.');
-      const added = items.map((x) => ({ id: uid(), date, slot, ai: true, ...x }));
+      const added = items.map((x) => ({ id: uid(), date, ...at, ai: true, ...x }));
       state.meals.push(...added);
       save();
-      ai.last = { ids: added.map((m) => m.id), items, note, slot };
+      ai.last = { ids: added.map((m) => m.id), items, note };
       ai.text = ''; ai.photo = '';
-      toast(`${slot}에 ${num(sumMacros(items).kcal)} kcal 기록`);
+      toast(`${num(sumMacros(items).kcal)} kcal 기록`);
     } catch (e) {
       ai.error = e.message;
     } finally {

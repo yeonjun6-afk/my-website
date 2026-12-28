@@ -7,6 +7,10 @@ export function ymd(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+// 식단의 하루는 새벽 4시에 바뀐다. 자정 넘어 먹은 것은 전날 기록이 된다(사용자 요청: 새벽 2시쯤 잔다).
+export const FOOD_DAY_START = 4;
+export const foodDay = (d = new Date()) => (d.getHours() < FOOD_DAY_START ? addDays(ymd(d), -1) : ymd(d));
+
 export function parseYmd(s) {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);

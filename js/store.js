@@ -28,7 +28,7 @@ const initial = () => ({
   inbody: [], // {date, kg?, smm?, bf?} 인바디 잰 날만. 하루에 하나
   rest: 90,
   foods: seedFoods,
-  meals: [], // {id,date,slot,name,g,kcal,c,p,f} 기록 당시 값을 그대로 보관
+  meals: [], // {id,date,at?,name,g,kcal,c,p,f} 기록 당시 값을 그대로 보관. at은 기록 시각. 예전 기록에는 안 쓰는 slot(끼니)이 남아 있다
   exercises: catalog(),
   routines: [], // 지금은 쓰지 않는다. 운동은 매번 종목을 하나씩 추가한다.
   // {id,date,name,items:[{ex,assist?,note?,feel?,sets:[{kg,reps,w?}]}]}

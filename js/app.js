@@ -1,5 +1,5 @@
 import { state } from './store.js';
-import { addDays, daysBetween, parseYmd, volume, weekStart, ymd } from './calc.js';
+import { addDays, daysBetween, foodDay, parseYmd, volume, weekStart, ymd } from './calc.js';
 import { ui, setRender, render, esc, num, closeDialog } from './ui.js';
 import * as food from './food.js';
 import * as workout from './workout.js';
@@ -44,7 +44,7 @@ function today() {
       <button class="x text" data-act="settings">Settings</button>
     </header>
     ${weight.card(d)}
-    <div class="two">${food.fuel(d)}${training(d)}</div>
+    <div class="two">${food.fuel(foodDay())}${training(d)}</div>
     ${state.draft
       ? `<button class="btn main hero" data-act="tab" data-tab="workout">Continue <small>${state.draft.items.length}종목 진행 중</small></button>`
       : '<button class="btn main hero" data-act="start">Workout</button>'}`;
@@ -61,7 +61,7 @@ setRender(() => {
 const actions = {
   tab: (el) => {
     const fromNav = !!el.closest('nav');
-    if (el.dataset.tab === 'food' && (fromNav || ui.tab === 'today')) ui.date = ymd();
+    if (el.dataset.tab === 'food' && (fromNav || ui.tab === 'today')) ui.date = foodDay();
     ui.tab = el.dataset.tab;
     render(); scrollTo(0, 0);
   },
@@ -92,13 +92,15 @@ document.addEventListener('submit', (e) => {
 // 숫자 칸을 누르면 전체 선택해 바로 덮어쓸 수 있게 한다
 document.addEventListener('focusin', (e) => { if (e.target.type === 'number') e.target.select(); });
 
-// 앱을 켜둔 채 자정이 지나면 오늘 날짜로 다시 그린다
+// 앱을 켜둔 채 자정(운동·체중)이나 새벽 4시(식단)가 지나면 오늘 날짜로 다시 그린다
 let shown = ymd();
+let shownFood = foodDay();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || shown === ymd()) return;
-  if (ui.date === shown) ui.date = ymd();
+  if (document.hidden || (shown === ymd() && shownFood === foodDay())) return;
+  if (ui.date === shownFood) ui.date = foodDay();
+  shownFood = foodDay();
+  if (shown !== ymd()) ui.month = ymd().slice(0, 7);
   shown = ymd();
-  ui.month = shown.slice(0, 7);
   if (!document.getElementById('dialog').open) render();
 });
 
