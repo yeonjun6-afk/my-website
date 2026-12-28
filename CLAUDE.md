@@ -38,6 +38,8 @@
 - 날짜는 기기 현지 시각의 `YYYY-MM-DD` 문자열이다. `toISOString()`은 UTC라 쓰지 않는다.
 - JS/CSS/아이콘 파일을 추가하면 `sw.js`의 `FILES`에 넣고 `CACHE` 숫자를 올린다.
 
+- `gagyebu/`는 따로 도는 가계부 앱이다. 헬스 일지와 섞지 않는다(`gagyebu/CLAUDE.md` 참고).
+
 ## 명령
 - 실행: `npm start` → http://localhost:3000
 - 테스트: `npm test` (수정 후 항상 실행)
