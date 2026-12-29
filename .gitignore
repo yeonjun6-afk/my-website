@@ -1,3 +1,5 @@
 node_modules/
 health-log-*.json
 .DS_Store
+gagyebu-*.json
+gagyebu-*.csv
