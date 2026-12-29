@@ -1,4 +1,4 @@
-import { addMonth, average, category, daysIn, firstDay, level, sum, thousands, won, ymd } from './calc.js';
+import { addMonth, average, category, daysIn, firstDay, isMom, level, nameOf, sum, thousands, withCard, won, ymd } from './calc.js';
 
 // 원본은 구글 시트다. 폰에는 연결 정보와 마지막으로 받은 사본만 둔다.
 const CONF = 'gagyebu-conn', COPY = 'gagyebu-copy';
@@ -61,6 +61,7 @@ function setup(error = '') {
 function view() {
   if (!conn) return setup();
   const today = ymd(), month = rows.filter((x) => x.date.startsWith(ym));
+  const mom = month.filter((x) => isMom(x.item));
   const by = new Map();
   for (const x of month) by.set(x.date, (by.get(x.date) ?? 0) + x.amount);
   let cells = '<i></i>'.repeat(firstDay(ym));
@@ -78,13 +79,14 @@ function view() {
       </div>
       <h1>${ym === today.slice(0, 7) ? '이번 달' : `${m}월에`} 쓴 돈</h1>
       <p class="total">${won(sum(month))}원</p>
+      <div class="cards"><span>내 카드 <b>${won(sum(month) - sum(mom))}원</b></span><span>엄마 카드 <b>${won(sum(mom))}원</b></span></div>
     </header>
     <div class="week" aria-hidden="true">${[...'일월화수목금토'].map((c) => `<span>${c}</span>`).join('')}</div>
     <div class="days">${cells}</div>
     <p class="unit">단위: 천 원 · 진할수록 많이 쓴 날</p>
     <section class="list">
       <div class="row"><h2>${dn}일 ${'일월화수목금토'[new Date(y, m - 1, dn).getDay()]}요일</h2><span class="sum">${won(sum(list))}원</span></div>
-      ${list.map((x) => `<button class="item row" data-id="${esc(x.id)}"><span><strong>${esc(x.item)}</strong><small>${category(x.item)}</small></span><em>${won(x.amount)}원</em></button>`).join('')
+      ${list.map((x) => `<button class="item row" data-id="${esc(x.id)}"><span><strong>${esc(nameOf(x.item))}</strong><small>${[isMom(x.item) ? '엄마 카드' : '내 카드', category(nameOf(x.item))].filter(Boolean).join(' · ')}</small></span><em>${won(x.amount)}원</em></button>`).join('')
         || '<p class="none">쓴 돈이 없어요.</p>'}
     </section>
     <footer class="foot row"><span id="state">${esc(state)}</span><button data-act="conn">연결 설정</button></footer>`;
@@ -95,7 +97,8 @@ function edit(x) {
     <h2>기록 고치기</h2>
     <form id="edit" data-id="${esc(x.id)}">
       <label>금액<input id="amount" inputmode="numeric" required value="${x.amount}"></label>
-      <label>사용처<input id="item" required maxlength="100" autocomplete="off" value="${esc(x.item)}"></label>
+      <label>사용처<input id="item" required maxlength="100" autocomplete="off" value="${esc(nameOf(x.item))}"></label>
+      <label>카드<select id="card"><option value="">내 카드</option><option value="mom" ${isMom(x.item) ? 'selected' : ''}>엄마 카드</option></select></label>
       <label>날짜<input id="date" type="date" required value="${x.date}"></label>
       <p class="err" id="editerr"></p>
       <button class="btn">저장</button>
@@ -130,7 +133,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'edit') {
-    const amount = Number($('amount').value.replace(/[,\s원]/g, '')), item = $('item').value.trim();
+    const amount = Number($('amount').value.replace(/[,\s원]/g, '')), item = withCard($('item').value, $('card').value === 'mom');
     if (!(amount > 0) || !item) { $('editerr').textContent = '금액과 사용처를 확인하세요.'; return; }
     change({ action: 'update', id: e.target.dataset.id, amount, item, date: $('date').value }, '고쳤어요');
   } else if (e.target.id === 'setup') {

@@ -2,7 +2,7 @@
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.35 'IBM Plex Sans KR', -apple-system, 'Apple SD Gothic Neo', sans-serif; -webkit-text-size-adjust: 100%; }
 main { max-width: 480px; margin: 0 auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible { outline: 2px solid #6f9be8; outline-offset: 1px; }
 h1, h2, p { margin: 0; }
@@ -15,6 +15,9 @@ header { background: var(--tint); padding: calc(14px + env(safe-area-inset-top))
 .avg { font-weight: 500; }
 header h1 { margin-top: 8px; font-size: 16px; font-weight: 500; }
 .total { font-size: clamp(34px, 12.3vw, 48px); line-height: 1.15; font-weight: 700; letter-spacing: -1.5px; }
+
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; font-size: 14px; color: var(--dim); }
+.cards b { display: block; font-size: 18px; font-weight: 600; color: var(--ink); }
 
 .week, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 0 14px; text-align: center; }
 .week { padding-top: 16px; font-size: 13px; font-weight: 500; color: var(--dim); }
@@ -41,7 +44,7 @@ header h1 { margin-top: 8px; font-size: 16px; font-weight: 500; }
 
 form { display: grid; gap: 14px; }
 label { display: grid; gap: 6px; font-size: 14px; font-weight: 500; color: var(--dim); }
-input { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #d5dbe4; border-radius: 10px; background: #fff; color: var(--ink); font-size: 16px; }
+input, select { width: 100%; height: 48px; padding: 0 14px; border: 1px solid #d5dbe4; border-radius: 10px; background: #fff; color: var(--ink); font-size: 16px; }
 .btn { min-height: 48px; border-radius: 10px; background: #d0e1ff; font-weight: 600; }
 .btn.plain { background: var(--line); }
 .btn.del { background: none; color: #b3231c; }

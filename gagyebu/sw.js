@@ -1,5 +1,5 @@
 // 화면 파일만 보관한다. 지출 기록 요청(다른 주소)은 건드리지 않는다. 파일을 고치면 CACHE 숫자를 올린다.
-const CACHE = 'gagyebu-1';
+const CACHE = 'gagyebu-2';
 const FILES = ['./', 'style.css', 'app.js', 'calc.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE)
   .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));

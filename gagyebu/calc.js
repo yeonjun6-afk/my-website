@@ -19,6 +19,13 @@ export const level = (n) => (n <= 0 ? 0 : n < 10000 ? 1 : n < 20000 ? 2 : n < 35
 // 달력 칸 금액: 천 원 단위. 100 이상은 정수로.
 export const thousands = (n) => { const k = n / 1000; return (Math.abs(k) >= 100 ? Math.round(k) : Math.round(k * 10) / 10).toLocaleString('ko-KR'); };
 
+// 카드 구분은 사용처 글자에 담는다: '엄카 편의점' = 엄마 카드, 표시가 없으면 내 카드.
+// 시트와 단축어를 고치지 않으려고 이렇게 한다. '엄마 선물'은 엄마 카드가 아니다.
+const MOM = /^엄카\s*|\s+엄카$/;
+export const isMom = (item) => MOM.test(item.trim());
+export const nameOf = (item) => item.trim().replace(MOM, '').trim() || '엄마 카드';
+export const withCard = (name, mom) => { const n = name.trim().replace(MOM, '').trim(); return mom && n ? `엄카 ${n}` : n; };
+
 const WORDS = [
   ['카페', /커피|카페|라떼|아메리카노|스타벅스|스벅|투썸|메가|컴포즈|빽다방|이디야|디저트|케이크|음료/],
   ['교통', /버스|지하철|택시|기차|ktx|srt|교통|주유|주차/i],
