@@ -3,7 +3,7 @@ import { dueItems, splitMom, validDate } from './calc.js';
 
 const KEY = 'gagyebu-data', OLD = 'gagyebu-copy';
 localStorage.removeItem('gagyebu-conn'); // 구글 시트를 쓰던 예전 앱의 연결 정보
-const blank = () => ({ v: 1, items: [], rules: [], lastBackup: null, last: { card: 'me' } });
+const blank = () => ({ v: 1, items: [], rules: [], gone: [], lastBackup: null, last: { card: 'me' } });
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function load() {
@@ -38,9 +38,9 @@ export function restore(text) {
   if (b?.app !== 'gagyebu' || !Array.isArray(b.items)) throw new Error('가계부 백업 파일이 아니에요.');
   const ids = new Set(db.items.map((x) => x.id)), add = b.items.filter((x) => goodItem(x) && !ids.has(x.id));
   const rid = new Set(db.rules.map((r) => r.id)), rules = (b.rules ?? []).filter((r) => r?.id && !rid.has(r.id) && /^\d{4}-\d{2}$/.test(r.next) && r.day >= 1 && r.day <= 31 && r.amount > 0);
-  return commit((d) => { d.items.push(...add); d.rules.push(...rules); }) ? add.length : 0;
+  return commit((d) => { d.items.push(...add); d.rules.push(...rules); d.gone = [...new Set([...d.gone, ...(Array.isArray(b.gone) ? b.gone : [])])]; }) ? add.length : 0;
 }
-export const backupText = () => JSON.stringify({ app: 'gagyebu', v: db.v, items: db.items, rules: db.rules }, null, 1);
+export const backupText = () => JSON.stringify({ app: 'gagyebu', v: db.v, items: db.items, rules: db.rules, gone: db.gone }, null, 1);
 
 // 예전 앱이 이 휴대폰에 남긴 사본. 가져오거나 버릴지는 사용자가 고른다.
 export function oldRecords() {

@@ -96,7 +96,7 @@ input.big { height: 60px; font-size: 28px; font-weight: 600; text-align: right; 
 .chips :focus-visible + span { outline: 2px solid var(--edge); outline-offset: 1px; }
 .recent { display: flex; gap: 6px; overflow-x: auto; margin: -6px -20px 0; padding: 0 20px; scrollbar-width: none; }
 .recent button { flex: none; min-height: 44px; padding: 0 13px; border-radius: 12px; background: var(--tint); font-size: 14px; }
-.btn { display: grid; place-items: center; width: 100%; min-height: 50px; border-radius: 12px; background: var(--soft); color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; }
+.btn { text-decoration: none; display: grid; place-items: center; width: 100%; min-height: 50px; border-radius: 12px; background: var(--soft); color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; }
 .btn.plain, .btn.soft { background: var(--line); font-weight: 500; }
 .btn.soft { margin-top: 10px; }
 .btn.del { background: none; color: #a5524c; }
@@ -123,3 +123,4 @@ dialog form h3 + .hint { margin: 0; }
 #toast.on { opacity: 1; visibility: visible; }
 #toast button { min-height: 44px; margin-left: 14px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.btn + form, .btn + .hint { margin-top: 12px; }

@@ -1,6 +1,6 @@
 // 글(카드 알림 문자, 토스 내역 복사, 직접 쓴 줄)과 표(CSV·엑셀)를 기록 후보로 바꾼다. 화면·저장과 무관한 순수 함수.
 // 결과 한 건: {date, amount, kind, item, on, why?}  on=false면 기본으로 가져오지 않는다.
-import { addDay, splitMom, validDate } from './calc.js';
+import { addDay, guessCat, splitMom, validDate, ymd } from './calc.js';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const toNum = (s) => Number(String(s ?? '').replace(/[,\s원₩]/g, ''));
@@ -194,4 +194,13 @@ export function parseCsv(text) {
   }
   if (cell || row.length) { row.push(cell.replace(/\r$/, '')); rows.push(row); }
   return rows;
+}
+
+// 단축어가 만든 이슈 한 건(제목 = 사용처, 본문 = 금액) → 기록. 금액을 읽을 수 없으면 null.
+export function fromIssue({ number, title, body, created_at }, items = []) {
+  const amount = Math.round(toNum(body)), date = ymd(new Date(created_at));
+  if (!(amount > 0) || amount > 1e10 || !validDate(date)) return null;
+  const { item, mom } = splitMom(title ?? '');
+  const cat = guessCat(item, items);
+  return { id: `gh-${number}`, date, kind: 'out', amount, item: (item || (mom ? '엄마 카드' : '이름 없음')).slice(0, 60), cat, card: mom ? 'mom' : 'me', memo: '' };
 }

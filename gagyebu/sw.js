@@ -1,6 +1,6 @@
 // 화면 파일을 보관해 인터넷 없이도 열리게 한다. 파일을 고치면 CACHE 숫자를 올린다.
-const CACHE = 'gagyebu-3';
-const FILES = ['./', 'style.css', 'app.js', 'calc.js', 'store.js', 'importer.js', 'files.js', 'ai.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'gagyebu-4';
+const FILES = ['./', 'style.css', 'app.js', 'calc.js', 'store.js', 'importer.js', 'files.js', 'ai.js', 'inbox.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE)
   .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()

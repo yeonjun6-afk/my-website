@@ -1,6 +1,7 @@
 import { addMonth, average, CARDS, CATS, daysIn, firstDay, group, guessCat, IN_CATS, level, markDuplicates, sum, thousands, validDate, won, ymd } from './calc.js';
 import { parseTable, parseText } from './importer.js';
 import { readTable } from './files.js';
+import { fetchInbox, getToken, GUIDE, REPO, setToken } from './inbox.js';
 import { getKey, readFiles, setKey } from './ai.js';
 import { backupText, commit, db, dropOld, oldRecords, reload, restore, runRules, uid } from './store.js';
 
@@ -49,6 +50,7 @@ function home() {
       <p class="sub">${isNow ? `이번 달 <b>${won(sum(seen))}원</b> · ` : ''}하루 평균 ${won(average(seen, ym, today))}원</p>
       <div class="seg">${tabs.map(([k, n]) => `<button data-card="${k}" aria-pressed="${card === k}">${n}<b>${won(sum(k ? out.filter((x) => x.card === k) : out))}</b></button>`).join('')}</div>
     </header>
+    ${inboxErr ? `<div class="note"><p>${esc(inboxErr)}</p><button data-tab="more">더보기 열기</button></div>` : ''}
     ${old ? `<div class="note"><p>예전 가계부 앱이 이 휴대폰에 남긴 기록이 ${old}건 있어요.</p><button data-act="old">살펴보고 가져오기</button><button data-act="dropold">지우기</button></div>` : ''}
     ${!old && stale ? '<div class="note"><p>기록은 이 휴대폰에만 있어요. 백업해 두면 안전해요.</p><button data-act="backup">지금 백업</button></div>' : ''}
     <div class="week" aria-hidden="true">${[...'일월화수목금토'].map((c) => `<span>${c}</span>`).join('')}</div>
@@ -93,8 +95,17 @@ const finder = () => `<section class="page"><h1>검색</h1><input id="q" type="s
   ${find.cat || find.ym ? `<button class="chipx" data-act="clearfind">${[find.ym && monthName(find.ym), esc(find.cat)].filter(Boolean).join(' · ')} ✕</button>` : ''}<div id="results">${results()}</div></section>`;
 
 function more() {
-  const ids = db.items.at(-1)?.batch, n = ids ? db.items.filter((x) => x.batch === ids).length : 0;
+  const ids = db.items.findLast((x) => x.batch)?.batch, n = ids ? db.items.filter((x) => x.batch === ids).length : 0;
+  const link = `https://github.com/settings/personal-access-tokens/new?name=gagyebu&description=${encodeURIComponent('가계부 단축어')}&expires_in=none&issues=write`;
   return `<section class="page"><h1>더보기</h1>
+    <h2>단축어 연결</h2>${getToken() ? `<p class="hint">연결돼 있어요. 단축어로 넣은 기록은 가계부를 열 때 자동으로 들어와요.</p>
+    <button class="btn" data-act="guide">1. 단축어 만들 글 복사</button>
+    <button class="btn" data-act="token">2. 열쇠 복사</button>
+    <p class="hint">1번 글로 단축어를 만든 뒤, 맨 위 ‘여기에열쇠’를 지우고 2번을 붙여넣으세요.</p>
+    <button class="btn plain" data-act="sync">지금 가져오기</button>
+    <button class="btn plain" data-act="unlink">연결 끊기</button>` : `<p class="hint">동작 버튼으로 금액과 사용처만 넣으면 기록되게 해요. 한 번만 하면 돼요. 아래에서 열쇠를 만들 때 ‘Only select repositories’에서 ${REPO.split('/')[1]}만 고르세요.</p>
+    <a class="btn plain" href="${link}" target="_blank" rel="noopener">GitHub에서 열쇠 만들기</a>
+    <form id="tokenform"><input id="token" type="password" autocomplete="off" aria-label="단축어 열쇠" placeholder="github_pat_…"><p class="err" id="tokenerr"></p><button class="btn">연결하기</button></form>`}
     <h2>기록 가져오기</h2><button class="btn" data-act="import">여러 건 한꺼번에 가져오기</button>
     ${n ? `<button class="btn plain" data-act="unimport">마지막으로 가져온 ${n}건 취소</button>` : ''}
     <h2>매달 반복</h2>${db.rules.map((r) => `<p class="row line"><span>${esc(r.item)}<small>매달 ${r.day}일 · ${CARDS[r.card]} · ${won(r.amount)}원</small></span><button class="text" data-rule="${esc(r.id)}">그만하기</button></p>`).join('') || '<p class="hint">기록을 추가할 때 ‘매달 반복’을 켜면 여기에 보여요.</p>'}
@@ -223,9 +234,31 @@ async function give(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   return true;
 }
+const copy = async (t, done) => { try { await navigator.clipboard.writeText(t); toast(done); } catch { toast('복사하지 못했어요'); } };
+
+// ── 단축어로 넣은 기록 받아 오기
+let syncing = false, stale = false, inboxErr = '';
+async function sync(say) {
+  if (!getToken() || syncing) return;
+  syncing = true;
+  try {
+    const { items, bad } = await fetchInbox(new Set([...db.items.map((x) => x.id), ...db.gone]));
+    inboxErr = '';
+    // 받는 동안 바뀐 것이 있을 수 있어 저장 직전에 다시 거른다
+    const have = new Set([...db.items.map((x) => x.id), ...db.gone]), add = items.filter((x) => !have.has(x.id)).reverse();
+    if (add.length || bad.length) commit((d) => { d.items.push(...add.map((x) => ({ ...x, cat: guessCat(x.item, d.items) }))); d.gone.push(...bad.map((x) => x.id)); });
+    if (bad.length) toast(`금액을 못 읽은 기록이 있어요: ${bad[0].text.slice(0, 20)}`);
+    else if (add.length) toast(`단축어 기록 ${add.length}건이 들어왔어요`);
+    else if (say) toast('새 기록이 없어요');
+  } catch (e) { if (!e.offline) inboxErr = e.message; if (say) toast(e.message); }
+  syncing = false;
+  if ($('dialog').open) stale = true;
+  else if (tab !== 'find' && !(document.activeElement?.closest('main input'))) view();
+}
+
 const removeItems = (test, done) => {
   const gone = db.items.filter(test);
-  if (commit((d) => { d.items = d.items.filter((x) => !test(x)); })) { view(); toast(done, () => { commit((d) => { d.items.push(...gone); }); view(); }); }
+  if (commit((d) => { d.items = d.items.filter((x) => !test(x)); d.gone.push(...gone.map((x) => x.id).filter((v) => v.startsWith('gh-'))); })) { view(); toast(done, () => { commit((d) => { d.items.push(...gone); }); view(); }); }
 };
 const go = (m) => { ym = m; day = ym === today.slice(0, 7) ? today : `${ym}-01`; view(); };
 const acts = {
@@ -245,9 +278,11 @@ const acts = {
     acts.close(); tab = 'home'; day = add[0].date; ym = day.slice(0, 7);
     view(); toast(`${add.length}건 저장했어요`);
   },
-  unimport: () => { const b = db.items.at(-1).batch; removeItems((x) => x.batch === b, '가져온 기록을 뺐어요'); },
+  unimport: () => { const b = db.items.findLast((x) => x.batch)?.batch; removeItems((x) => x.batch === b, '가져온 기록을 뺐어요'); },
   old: () => { propose({ list: oldRecords() }); draft.old = true; },
   dropold: () => { if (confirm('예전 앱에 남은 기록을 지울까요? 되돌릴 수 없어요.')) { dropOld(); view(); } },
+  guide: () => copy(GUIDE, '단축어 만들 글을 복사했어요'), token: () => copy(getToken(), '열쇠를 복사했어요'), sync: () => sync(true),
+  unlink: () => { if (confirm('단축어 연결을 끊을까요? 이미 들어온 기록은 그대로 있어요.')) { setToken(''); inboxErr = ''; view(); } },
   clearfind: () => { find.cat = ''; find.ym = ''; view(); },
   backup: async () => { if (await give(`gagyebu-${today}.json`, backupText(), 'application/json')) { commit((d) => { d.lastBackup = today; }); view(); } },
   csv: () => {
@@ -296,20 +331,27 @@ document.addEventListener('change', async (e) => {
     if (f) try { const n = restore(await f.text()); runRules(today); view(); toast(`${n}건을 불러왔어요`); } catch (err) { alert(err.message); }
   }
 });
-document.addEventListener('submit', (e) => {
+document.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (e.target.id === 'edit') save(e.target, e.submitter?.name === 'again');
   else if (e.target.id === 'paste') propose(parseText($('text').value, today), $('text').value);
-  else if (e.target.id === 'keyform') { const k = $('apikey').value.trim(); if (k) { setKey(k); view(); toast('키를 저장했어요'); } }
+  else if (e.target.id === 'tokenform') {
+    const t = $('token').value.trim(), b = e.submitter;
+    if (!t) return;
+    if (b) b.disabled = true;
+    try { await fetchInbox(new Set([...db.items.map((x) => x.id), ...db.gone]), t); setToken(t); view(); toast('연결됐어요'); sync(); }
+    catch (err) { $('tokenerr').textContent = err.message; if (b) b.disabled = false; }
+  } else if (e.target.id === 'keyform') { const k = $('apikey').value.trim(); if (k) { setKey(k); view(); toast('키를 저장했어요'); } }
 });
-$('dialog').addEventListener('close', () => { reading.now = null; });
+$('dialog').addEventListener('close', () => { reading.now = null; if (stale) { stale = false; if (tab !== 'find') view(); } });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   const t = ymd();
   if (t !== today) { if (day === today) { day = t; ym = t.slice(0, 7); } today = t; runRules(today); if (!$('dialog').open) view(); }
+  sync();
 });
 addEventListener('storage', (e) => { if (e.key === 'gagyebu-data') { reload(); if (!$('dialog').open) view(); } });
 
-runRules(today); view();
+runRules(today); view(); sync();
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

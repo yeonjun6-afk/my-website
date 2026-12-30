@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addMonth, average, dueItems, guessCat, level, markDuplicates, splitMom, thousands, validDate } from '../gagyebu/calc.js';
-import { cellDate, parseCsv, parseTable, parseText } from '../gagyebu/importer.js';
+import { cellDate, fromIssue, parseCsv, parseTable, parseText } from '../gagyebu/importer.js';
 
 const T = '2026-12-29';
 const brief = (r) => r.list.map((x) => [x.date, x.item, x.amount]);
@@ -52,4 +52,10 @@ test('가계부: 카드사·통장 표', () => {
   const two = parseTable([['거래일자', '내용', '출금액', '입금액', '잔액'], ['20261201', '편의점', '1200', '0', '5'], ['20261202', '이자', '0', '30', '5']]);
   assert.deepEqual(two.list.map((x) => [x.date, x.kind, x.amount]), [['2026-12-01', 'out', 1200], ['2026-12-02', 'in', 30]]);
   assert.equal(cellDate('46357'), '2026-12-01'); assert.equal(parseTable([['a', 'b']]), null);
+});
+test('가계부: 단축어 기록', () => {
+  const f = (title, body) => fromIssue({ number: 7, title, body, created_at: '2026-12-30T03:00:00Z' });
+  assert.deepEqual(f('엄카 편의점', '3200'), { id: 'gh-7', date: '2026-12-30', kind: 'out', amount: 3200, item: '편의점', cat: '식비', card: 'mom', memo: '' });
+  assert.equal(f('엄마 카드 마트', '3,200').card, 'mom'); assert.equal(f('엄마카드 마트', '1').item, '마트'); assert.equal(f('점심', '7700').card, 'me');
+  assert.equal(f('점심', ''), null); assert.equal(f('점심', '0'), null);
 });
