@@ -23,7 +23,7 @@ function settingsDialog() {
       <p class="dim">Claude API 키를 넣으면 식단 탭에서 사진이나 글로 칼로리를 계산합니다. 키는 platform.claude.com의 API Keys에서 만듭니다. 이 휴대폰에만 저장되고 백업 파일에도 들어가지 않습니다.</p>
       <label>Claude API 키 ${key ? `<span class="dim">(저장됨: …${key.slice(-4)}. 바꿀 때만 입력)</span>` : ''}
         <input name="apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-로 시작"></label>
-      ${key ? '<button type="button" class="btn ghost" data-act="key-del">저장된 키 지우기</button>' : ''}
+      ${key ? '<button type="button" class="btn" data-act="key-copy">키 복사</button><button type="button" class="btn ghost" data-act="key-del">저장된 키 지우기</button>' : ''}
 
       <button class="btn main">저장</button>
       <h2>백업</h2>
@@ -35,6 +35,11 @@ function settingsDialog() {
 
 export const actions = {
   settings: settingsDialog,
+  // 가계부에 같은 키를 넣을 때 쓴다(홈 화면 앱끼리는 저장 공간이 다르다). 창에 가려 토스트 대신 버튼 글자로 알린다.
+  'key-copy': async () => {
+    const b = document.querySelector('[data-act=key-copy]');
+    try { await navigator.clipboard.writeText(getKey()); b.textContent = '복사했어요'; } catch { b.textContent = '복사하지 못했어요'; }
+  },
   'key-del': () => {
     if (!confirm('저장된 API 키를 지울까요?')) return;
     setKey('');
