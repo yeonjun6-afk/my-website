@@ -341,7 +341,7 @@ document.addEventListener('submit', async (e) => {
     if (b) b.disabled = true;
     try { await fetchInbox(new Set([...db.items.map((x) => x.id), ...db.gone]), t); setToken(t); view(); toast('연결됐어요'); sync(); }
     catch (err) { $('tokenerr').textContent = err.message; if (b) b.disabled = false; }
-  } else if (e.target.id === 'keyform') { const k = $('apikey').value.trim(); if (k) { setKey(k); view(); toast('키를 저장했어요'); } }
+  } else if (e.target.id === 'keyform') { const k = $('apikey').value.trim(); if (isPat(k)) { setToken(k); view(); scrollTo(0, 0); toast('단축어 열쇠라서 위쪽에 연결했어요'); sync(); } else if (k) { setKey(k); view(); toast('키를 저장했어요'); } }
 });
 $('dialog').addEventListener('close', () => { reading.now = null; if (stale) { stale = false; if (tab !== 'find') view(); } });
 document.addEventListener('visibilitychange', () => {
@@ -352,6 +352,9 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('storage', (e) => { if (e.key === 'gagyebu-data') { reload(); if (!$('dialog').open) view(); } });
 
+// 단축어 열쇠를 캡처용 Claude 키 칸에 잘못 넣었으면 제자리로 옮긴다
+const isPat = (k) => /^github_pat_|^ghp_/.test(k);
+if (isPat(getKey())) { if (!getToken()) setToken(getKey()); setKey(''); }
 runRules(today); view(); sync();
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
