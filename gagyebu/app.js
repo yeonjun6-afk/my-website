@@ -113,7 +113,7 @@ function more() {
     <button class="btn" data-act="backup">백업 파일 만들기</button>
     <label class="btn plain">백업 파일 불러오기<input id="restore" type="file" accept=".json,application/json" hidden></label>
     <button class="btn plain" data-act="csv">엑셀용 CSV로 내보내기</button>
-    <h2>캡처 읽기용 API 키</h2><p class="hint">헬스 일지에 넣은 Claude 키를 같이 써요. 캡처를 읽을 때만 크레딧이 조금 나가요.</p>
+    <h2>캡처 읽기용 Claude 키</h2><p class="hint">토스 캡처를 읽을 때만 써요. sk-ant-로 시작하는 Claude 키이고, 위의 단축어 열쇠(github_pat_)와는 달라요. 읽을 때마다 크레딧이 조금 나가요.</p>
     <form id="keyform"><input id="apikey" type="password" autocomplete="off" aria-label="Claude API 키" placeholder="${getKey() ? '저장돼 있음 (바꾸려면 새로 입력)' : 'sk-ant-…'}"><button class="btn plain">키 저장</button></form></section>`;
 }
 
@@ -341,7 +341,7 @@ document.addEventListener('submit', async (e) => {
     if (b) b.disabled = true;
     try { await fetchInbox(new Set([...db.items.map((x) => x.id), ...db.gone]), t); setToken(t); view(); toast('연결됐어요'); sync(); }
     catch (err) { $('tokenerr').textContent = err.message; if (b) b.disabled = false; }
-  } else if (e.target.id === 'keyform') { const k = $('apikey').value.trim(); if (isPat(k)) { setToken(k); view(); scrollTo(0, 0); toast('단축어 열쇠라서 위쪽에 연결했어요'); sync(); } else if (k) { setKey(k); view(); toast('키를 저장했어요'); } }
+  } else if (e.target.id === 'keyform') { const k = $('apikey').value.trim(); if (isPat(k)) { setToken(k); view(); scrollTo(0, 0); toast('이건 단축어 열쇠예요. 캡처에는 Claude 키가 필요해요'); sync(); } else if (k) { setKey(k); view(); toast('키를 저장했어요'); } }
 });
 $('dialog').addEventListener('close', () => { reading.now = null; if (stale) { stale = false; if (tab !== 'find') view(); } });
 document.addEventListener('visibilitychange', () => {

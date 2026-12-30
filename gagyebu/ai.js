@@ -1,5 +1,5 @@
 // 결제 내역 캡처나 PDF를 Claude API로 읽어 기록 후보로 바꾼다. 사용자가 파일을 고를 때만 보낸다.
-// 키는 헬스 일지에 넣어 둔 것을 같이 쓴다(같은 주소라 저장 공간이 같다). 백업에는 넣지 않는다.
+// 키 이름은 헬스 일지와 같다. Safari에서는 같이 쓰지만, 아이폰 홈 화면 앱끼리는 저장 공간이 달라 따로 넣어야 할 수 있다. 백업에는 넣지 않는다.
 import { CATS, validDate } from './calc.js';
 const KEY_STORE = 'health-log-claude-key';
 export const getKey = () => localStorage.getItem(KEY_STORE) || '';
@@ -36,7 +36,7 @@ const base64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r
 
 export async function readFiles(files, today) {
   const key = getKey();
-  if (!key) throw new Error('더보기에서 Claude API 키를 먼저 넣어 주세요.');
+  if (!key) throw new Error('캡처를 읽으려면 Claude 키(sk-ant-로 시작)가 필요해요. 단축어 열쇠와는 다른 키예요. 더보기 맨 아래에 넣어 주세요.');
   const content = [];
   for (const f of files) {
     try {
